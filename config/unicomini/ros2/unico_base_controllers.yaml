@@ -33,6 +33,10 @@ unicomini_base_controller:
     cmd_vel_timeout: 0.5
     #publish_limited_velocity: true
     #velocity_rolling_window_size: 10
+    # Unused limits are left out on purpose: control_toolbox's RateLimiter
+    # applies every limit that is set (NaN = off; has_*_limits is ignored by
+    # current ros2_controllers). "max_jerk: 0.0" was an active zero-jerk limit
+    # that kept the commanded velocity at 0 -- the robot did not move.
 
     # Velocity and acceleration limits
     # Whenever a min_* is unspecified, default to -max_*
@@ -42,8 +46,6 @@ unicomini_base_controller:
     linear.x.max_velocity: 1.0
     linear.x.min_velocity: -1.0
     linear.x.max_acceleration: 1.0
-    linear.x.max_jerk: 0.0
-    linear.x.min_jerk: 0.0
 
     angular.z.has_velocity_limits: true
     angular.z.has_acceleration_limits: true
@@ -52,5 +54,3 @@ unicomini_base_controller:
     angular.z.min_velocity: -12.0 # -1.0
     angular.z.max_acceleration: 15.0
     angular.z.min_acceleration: -15.0
-    angular.z.max_jerk: 0.0
-    angular.z.min_jerk: 0.0
