@@ -40,7 +40,7 @@ def generate_launch_description():
             PathJoinSubstitution([FindExecutable(name="xacro")]),
             " ",
             PathJoinSubstitution(
-                [FindPackageShare("cmeresearch_description"), "urdf", "cmexamini/cmexamini.urdf.xacro"]
+                [FindPackageShare("cmeresearch_description"), "urdf", "cmexamini/robot.urdf.xacro"]
             ),
             " ",
             "use_mock_hardware:=",
@@ -199,8 +199,9 @@ def generate_launch_description():
         respawn_delay=2.0,
         name='cmexa_stepper_driver_right_stepper',
         remappings=[
-            ('drive_input', '/cmexa_base/front_right/cmd_vel'),
-            ('drive_output', '/cmexa_base/front_right/feedback')],
+            ('drive_input', '/cmexamini/front_right/cmd_vel'),
+            ('drive_output', '/cmexamini/front_right/feedback'),
+            ('state', '/cmexamini/front_right/state')],
         parameters=[{'bricklet_host': 'localhost',
                      'bricklet_port': 4223,
                      'brick_position': 'a',
@@ -234,8 +235,9 @@ def generate_launch_description():
         respawn_delay=2.0,
         name='cmexa_stepper_driver_rear_left_stepper',
         remappings=[
-            ('drive_input', '/cmexa_base/rear_left/cmd_vel'),
-            ('drive_output', '/cmexa_base/rear_left/feedback')],
+            ('drive_input', '/cmexamini/rear_left/cmd_vel'),
+            ('drive_output', '/cmexamini/rear_left/feedback'),
+            ('state', '/cmexamini/rear_left/state')],
         parameters=[{'bricklet_host': 'localhost',
                      'bricklet_port': 4223,
                      'brick_position': 'b',
