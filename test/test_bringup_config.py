@@ -35,6 +35,12 @@ KNOWN_BROKEN_REFERENCES = {
     ('launch/cmexa_omni_navi_mapping.launch.py', 'config/cmexa/base_mecanum_controllers.yaml'):
         'file is named cmexa_base_mecanum_controllers.yaml',
 }
+# Launch file -> cmeresearch_description xacro it loads that does not exist.
+KNOWN_BROKEN_DESCRIPTION = {
+    'launch/cmexa_omni.launch.py': 'urdf/cmexa/cmexa.urdf.xacro does not exist (robot.urdf.xacro)',
+    'launch/cmexa_omni_navi_mapping.launch.py':
+        'urdf/cmexa/cmexa.urdf.xacro does not exist (robot.urdf.xacro)',
+}
 # Launch files present in the repo but not installed by CMakeLists.txt.
 KNOWN_UNINSTALLED_LAUNCH = {
     'launch/unico_mini.launch.py': 'legacy Unico Mini launch file',
@@ -287,6 +293,62 @@ def test_stepper_nodes_share_drive_geometry(path):
     assert len(configs) == 1, f'{rel(path)}: wheels differ in {keys}: {configs}'
 
 
+# cmexa_base names its ROS node after the ros2_control <ros2_control name="...">
+# (lower-cased) in cmeresearch_description and publishes/subscribes the wheel
+# topics as ~/<wheel>/cmd_vel and ~/<wheel>/feedback. The stepper drivers must
+# be remapped onto exactly those topics, otherwise the wheels never get a command.
+HW_COMPONENT = {
+    'launch/cmexaiii_hardware.launch.py': 'cmexaiii',
+    'launch/cmexamini_diff.launch.py': 'cmexamini',
+}
+
+
+@pytest.mark.parametrize('launch_file', sorted(HW_COMPONENT))
+def test_stepper_topics_match_hardware_component(launch_file):
+    path = ROOT / launch_file
+    prefix = f'/{HW_COMPONENT[launch_file]}/'
+    nodes = stepper_nodes(path)
+    assert nodes, f'{launch_file} starts no stepper_driver_node'
+    states = []
+    for line, params, remaps in nodes:
+        where = f'{launch_file}:{line}'
+        for key in ('drive_input', 'drive_output', 'state'):
+            assert key in remaps, f'{where}: {key} not remapped'
+            assert remaps[key].startswith(prefix), (
+                f'{where}: {key} -> {remaps[key]}, cmexa_base uses {prefix}<wheel>/...')
+        states.append(remaps['state'])
+    assert len(states) == len(set(states)), f'drivers share a state topic: {states}'
+
+
+# --- robot description ------------------------------------------------------------
+
+def description_xacros(path):
+    for node in ast.walk(parse(path)):
+        if not (isinstance(node, ast.Call) and call_name(node) == 'PathJoinSubstitution'
+                and node.args and isinstance(node.args[0], ast.List)):
+            continue
+        head, *rest = node.args[0].elts or [None]
+        if not (isinstance(head, ast.Call) and call_name(head) == 'FindPackageShare'
+                and head.args and isinstance(head.args[0], ast.Constant)
+                and head.args[0].value == 'cmeresearch_description'):
+            continue
+        if all(isinstance(r, ast.Constant) and isinstance(r.value, str) for r in rest):
+            yield node.lineno, '/'.join(r.value.strip('/') for r in rest)
+
+
+@pytest.mark.parametrize('path', [
+    pytest.param(p, id=rel(p), marks=[pytest.mark.xfail(
+        strict=True, reason=KNOWN_BROKEN_DESCRIPTION[rel(p)])]
+        if rel(p) in KNOWN_BROKEN_DESCRIPTION else [])
+    for p in LAUNCH_PY])
+def test_description_xacro_paths(path):
+    """cmeresearch_description ships every robot as urdf/<robot>/robot.urdf.xacro."""
+    for line, ref in description_xacros(path):
+        if ref.endswith('.xacro'):
+            assert re.fullmatch(r'urdf/\w+/robot\.urdf\.xacro', ref), (
+                f'{rel(path)}:{line}: {ref} is not a cmeresearch_description robot model')
+
+
 # --- controllers ------------------------------------------------------------------
 
 @pytest.mark.parametrize('path', sorted((ROOT / 'config').rglob('*controllers.yaml')), ids=rel)
@@ -305,3 +367,23 @@ def test_controller_yaml_shape(path):
         for key, val in params.items():
             if key.startswith('wheel') and isinstance(val, (int, float)):
                 assert math.isfinite(val) and val > 0, f'{name}.{key} = {val}'
+
+
+LIMIT_KEY = re.compile(r'(max|min)_(velocity|acceleration|deceleration|jerk)(_reverse)?')
+
+
+@pytest.mark.parametrize('path', sorted((ROOT / 'config').rglob('*controllers.yaml')), ids=rel)
+def test_controller_limits_are_not_zero(path):
+    """control_toolbox::RateLimiter applies every limit that is not NaN.
+
+    The has_*_limits flags are ignored by current ros2_controllers, so a limit of
+    0.0 (e.g. max_jerk: 0.0 meant as "unused") is active and pins the commanded
+    velocity at 0: the robot never moves. Leave an unused limit out instead.
+    """
+    data = yaml.safe_load(path.read_text())
+    for ctrl, section in data.items():
+        params = (section or {}).get('ros__parameters', {})
+        for key, val in params.items():
+            last = key.rsplit('.', 1)[-1]
+            if LIMIT_KEY.fullmatch(last) and isinstance(val, (int, float)):
+                assert val != 0, f'{ctrl}.{key} = 0 blocks the axis (omit it to disable)'
