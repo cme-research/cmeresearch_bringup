@@ -12,7 +12,7 @@ mqtt_bridge_node:
       private_path: "cmeresearch/cmexamini-001"
     serializer: json:dumps
     deserializer: json:loads
-    n_bridges: 12
+    n_bridges: 13
     bridge:
       # --- Commands ---
       # Webapp publishes JSON-encoded TwistStamped on
@@ -23,6 +23,10 @@ mqtt_bridge_node:
       # movement buttons publish into the void on the real robot.
       bridge1: ["mqtt_bridge.bridge:MqttToRosBridge","geometry_msgs.msg:TwistStamped","~/mqtt/cmd_vel","/mqtt/cmd_vel"]
       bridge2: ["mqtt_bridge.bridge:MqttToRosBridge","std_msgs.msg:String","~/robot_cmd","/robot_cmd"]
+      # Navigation goal from the webapp ("Navigate to pose"): a map-frame
+      # PoseStamped, re-published on Nav2's /goal_pose (bt_navigator, the same
+      # topic as RViz's "Nav2 Goal"). Without it the button published into the void.
+      bridge13: ["mqtt_bridge.bridge:MqttToRosBridge","geometry_msgs.msg:PoseStamped","~/amr_control/move_base_goal","/goal_pose"]
       # Observability — also publish the actual cmd_vel reaching the controller
       bridge3: ["mqtt_bridge.bridge:RosToMqttBridge","geometry_msgs.msg:TwistStamped","/cmexa_base_diff_controller/cmd_vel","~/base/cmd_vel"]
       # --- Odometry & Pose ---
