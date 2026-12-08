@@ -300,6 +300,7 @@ def test_stepper_nodes_share_drive_geometry(path):
 HW_COMPONENT = {
     'launch/cmexaiii_hardware.launch.py': 'cmexaiii',
     'launch/cmexamini_diff.launch.py': 'cmexamini',
+    'launch/cmexamini_hardware.launch.py': 'cmexamini',
 }
 
 
@@ -417,3 +418,14 @@ def test_webapp_navigation_goal_is_bridged_to_nav2(robot):
     _, bridges = _bridges(CONFIG_DIR / robot / 'mqtt_bridge_params.yaml')
     assert ['mqtt_bridge.bridge:MqttToRosBridge', 'geometry_msgs.msg:PoseStamped',
             '~/amr_control/move_base_goal', '/goal_pose'] in bridges.values()
+
+
+@pytest.mark.parametrize('robot', ['cmexaiii', 'cmexamini'])
+def test_motor_feedback_bridge_matches_hardware_component(robot):
+    # The webapp's motor panel reads ~/base/<wheel>/feedback, bridged from the
+    # topic the stepper driver publishes (= cmexa_base's ~/<wheel>/feedback).
+    _, bridges = _bridges(CONFIG_DIR / robot / 'mqtt_bridge_params.yaml')
+    feedback = [b[2] for b in bridges.values() if b[1].endswith('TinkerStepperFeedback')]
+    assert feedback, f'{robot}: no motor feedback bridged'
+    for topic in feedback:
+        assert topic.startswith(f'/{robot}/'), f'{robot}: {topic} is not published by cmexa_base'
