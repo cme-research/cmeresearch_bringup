@@ -300,6 +300,7 @@ def test_stepper_nodes_share_drive_geometry(path):
 HW_COMPONENT = {
     'launch/cmexaiii_hardware.launch.py': 'cmexaiii',
     'launch/cmexamini_diff.launch.py': 'cmexamini',
+    'launch/cmexamini_hardware.launch.py': 'cmexamini',
 }
 
 
@@ -387,3 +388,44 @@ def test_controller_limits_are_not_zero(path):
             last = key.rsplit('.', 1)[-1]
             if LIMIT_KEY.fullmatch(last) and isinstance(val, (int, float)):
                 assert val != 0, f'{ctrl}.{key} = 0 blocks the axis (omit it to disable)'
+
+
+# --- mqtt_bridge -------------------------------------------------------------
+
+CONFIG_DIR = ROOT / 'config'
+# Only the ROS 2 parameter format (ash/unicomini still carry the ROS 1 layout).
+BRIDGE_FILES = sorted(p for p in CONFIG_DIR.glob('*/mqtt_bridge_params.yaml')
+                      if 'mqtt_bridge_node' in (yaml.safe_load(p.read_text()) or {}))
+
+
+def _bridges(path):
+    params = yaml.safe_load(path.read_text())['mqtt_bridge_node']['ros__parameters']
+    return params, params['bridge']
+
+
+@pytest.mark.parametrize('path', BRIDGE_FILES, ids=lambda p: p.parent.name)
+def test_mqtt_bridge_count_matches(path):
+    # mqtt_bridge only reads bridge1..bridge<n_bridges>: a bridge appended
+    # without raising n_bridges is silently ignored.
+    params, bridges = _bridges(path)
+    assert sorted(bridges) == sorted(f'bridge{i}' for i in range(1, params['n_bridges'] + 1))
+
+
+@pytest.mark.parametrize('robot', ['cmexaiii', 'cmexamini'])
+def test_webapp_navigation_goal_is_bridged_to_nav2(robot):
+    # Webapp "Navigate to pose" publishes a map-frame PoseStamped on
+    # ~/amr_control/move_base_goal; Nav2's bt_navigator listens on /goal_pose.
+    _, bridges = _bridges(CONFIG_DIR / robot / 'mqtt_bridge_params.yaml')
+    assert ['mqtt_bridge.bridge:MqttToRosBridge', 'geometry_msgs.msg:PoseStamped',
+            '~/amr_control/move_base_goal', '/goal_pose'] in bridges.values()
+
+
+@pytest.mark.parametrize('robot', ['cmexaiii', 'cmexamini'])
+def test_motor_feedback_bridge_matches_hardware_component(robot):
+    # The webapp's motor panel reads ~/base/<wheel>/feedback, bridged from the
+    # topic the stepper driver publishes (= cmexa_base's ~/<wheel>/feedback).
+    _, bridges = _bridges(CONFIG_DIR / robot / 'mqtt_bridge_params.yaml')
+    feedback = [b[2] for b in bridges.values() if b[1].endswith('TinkerStepperFeedback')]
+    assert feedback, f'{robot}: no motor feedback bridged'
+    for topic in feedback:
+        assert topic.startswith(f'/{robot}/'), f'{robot}: {topic} is not published by cmexa_base'
