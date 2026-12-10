@@ -245,9 +245,9 @@ def generate_launch_description():
         respawn_delay=2.0,
         name='cmexa_stepper_driver_right_stepper',
         remappings=[
-            ('drive_input', '/cmexamini/front_right/cmd_vel'),
-            ('drive_output', '/cmexamini/front_right/feedback'),
-            ('state', '/cmexamini/front_right/state')],
+            ('drive_input', '/cmexa_base/front_right/cmd_vel'),
+            ('drive_output', '/cmexa_base/front_right/feedback'),
+            ('state', '/cmexa_base/front_right/state')],
         parameters=[{'bricklet_host': 'localhost',
                      'bricklet_port': 4223,
                      'brick_position': 'a',
@@ -280,9 +280,9 @@ def generate_launch_description():
         respawn_delay=2.0,
         name='cmexa_stepper_driver_left_stepper',
         remappings=[
-            ('drive_input', '/cmexamini/rear_left/cmd_vel'),
-            ('drive_output', '/cmexamini/rear_left/feedback'),
-            ('state', '/cmexamini/rear_left/state')],
+            ('drive_input', '/cmexa_base/rear_left/cmd_vel'),
+            ('drive_output', '/cmexa_base/rear_left/feedback'),
+            ('state', '/cmexa_base/rear_left/state')],
         parameters=[{'bricklet_host': 'localhost',
                      'bricklet_port': 4223,
                      'brick_position': 'b',
@@ -316,8 +316,8 @@ def generate_launch_description():
         output='screen',
         parameters=[{
             'driver_topics': [
-                '/cmexamini/front_right/state',
-                '/cmexamini/rear_left/state',
+                '/cmexa_base/front_right/state',
+                '/cmexa_base/rear_left/state',
             ],
             'init_timeout_sec': 30.0,
         }],

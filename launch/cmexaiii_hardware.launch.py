@@ -285,9 +285,9 @@ def generate_launch_description():
         respawn_delay=2.0,
         name='stepper_driver_left_stepper',
         remappings=[
-            ('drive_input', '/cmexaiii/front_left/cmd_vel'),
-            ('drive_output', '/cmexaiii/front_left/feedback'),
-            ('state', '/cmexaiii/front_left/state')],
+            ('drive_input', '/cmexa_base/front_left/cmd_vel'),
+            ('drive_output', '/cmexa_base/front_left/feedback'),
+            ('state', '/cmexa_base/front_left/state')],
         parameters=[{'bricklet_host': 'localhost',
                      'bricklet_port': 4223,
                      'brick_position': 'a',
@@ -322,9 +322,9 @@ def generate_launch_description():
         respawn_delay=2.0,
         name='stepper_driver_right_stepper',
         remappings=[
-            ('drive_input', '/cmexaiii/front_right/cmd_vel'),
-            ('drive_output', '/cmexaiii/front_right/feedback'),
-            ('state', '/cmexaiii/front_right/state')],
+            ('drive_input', '/cmexa_base/front_right/cmd_vel'),
+            ('drive_output', '/cmexa_base/front_right/feedback'),
+            ('state', '/cmexa_base/front_right/state')],
         parameters=[{'bricklet_host': 'localhost',
                      'bricklet_port': 4223,
                      'brick_position': 'b',
@@ -359,9 +359,9 @@ def generate_launch_description():
         respawn_delay=2.0,
         name='stepper_driver_rear_left_stepper',
         remappings=[
-            ('drive_input', '/cmexaiii/rear_left/cmd_vel'),
-            ('drive_output', '/cmexaiii/rear_left/feedback'),
-            ('state', '/cmexaiii/rear_left/state')],
+            ('drive_input', '/cmexa_base/rear_left/cmd_vel'),
+            ('drive_output', '/cmexa_base/rear_left/feedback'),
+            ('state', '/cmexa_base/rear_left/state')],
         parameters=[{'bricklet_host': 'localhost',
                      'bricklet_port': 4223,
                      'brick_position': 'c',
@@ -396,9 +396,9 @@ def generate_launch_description():
         respawn_delay=2.0,
         name='stepper_driver_rear_right_stepper',
         remappings=[
-            ('drive_input', '/cmexaiii/rear_right/cmd_vel'),
-            ('drive_output', '/cmexaiii/rear_right/feedback'),
-            ('state', '/cmexaiii/rear_right/state')],
+            ('drive_input', '/cmexa_base/rear_right/cmd_vel'),
+            ('drive_output', '/cmexa_base/rear_right/feedback'),
+            ('state', '/cmexa_base/rear_right/state')],
         parameters=[{'bricklet_host': 'localhost',
                      'bricklet_port': 4223,
                      'brick_position': 'd',
@@ -428,7 +428,7 @@ def generate_launch_description():
     # Robot state machine + telemetry (sm_robot, nav_status, system_stats).
     # `driver_topics` is overridden from the package default
     # (/cmexa_base/<wheel>/state) because the cmexaiii stepper drivers above
-    # publish their state on /cmexaiii/<wheel>/state. Without this override,
+    # publish their state on /cmexa_base/<wheel>/state. Without this override,
     # sm_robot would never see drivers and would force a 30s timeout
     # transition into Idle on every boot.
     sm_robot_node = Node(
@@ -438,10 +438,10 @@ def generate_launch_description():
         output='screen',
         parameters=[{
             'driver_topics': [
-                '/cmexaiii/front_left/state',
-                '/cmexaiii/front_right/state',
-                '/cmexaiii/rear_left/state',
-                '/cmexaiii/rear_right/state',
+                '/cmexa_base/front_left/state',
+                '/cmexa_base/front_right/state',
+                '/cmexa_base/rear_left/state',
+                '/cmexa_base/rear_right/state',
             ],
             'init_timeout_sec': 30.0,
         }],

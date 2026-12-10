@@ -294,31 +294,37 @@ def test_stepper_nodes_share_drive_geometry(path):
 
 
 # cmexa_base names its ROS node after the ros2_control <ros2_control name="...">
-# (lower-cased) in cmeresearch_description and publishes/subscribes the wheel
-# topics as ~/<wheel>/cmd_vel and ~/<wheel>/feedback. The stepper drivers must
-# be remapped onto exactly those topics, otherwise the wheels never get a command.
-HW_COMPONENT = {
-    'launch/cmexaiii_hardware.launch.py': 'cmexaiii',
-    'launch/cmexamini_diff.launch.py': 'cmexamini',
-    'launch/cmexamini_hardware.launch.py': 'cmexamini',
-}
+# in cmeresearch_description and publishes/subscribes the wheel topics as
+# ~/<wheel>/cmd_vel and ~/<wheel>/feedback. Every robot uses the component name
+# "cmexa_base", so the topics are the same everywhere; a driver remapped to
+# anything else never gets a command. Launch files are discovered, not listed:
+# a new robot is covered automatically.
+WHEEL_TOPIC = re.compile(r'^/cmexa_base/(front|rear)_(left|right)/(cmd_vel|feedback|state)$')
+ROBOT_STEPPER_LAUNCH = [p for p in STEPPER_LAUNCH if p.name.startswith('cmexa')]
+# Legacy CMEXA launch file without sm_robot: the state topics are not remapped.
+NO_STATE_REMAP = {'launch/cmexa_omni_navi_mapping.launch.py'}
 
 
-@pytest.mark.parametrize('launch_file', sorted(HW_COMPONENT))
-def test_stepper_topics_match_hardware_component(launch_file):
-    path = ROOT / launch_file
-    prefix = f'/{HW_COMPONENT[launch_file]}/'
+@pytest.mark.parametrize('path', ROBOT_STEPPER_LAUNCH, ids=rel)
+def test_stepper_topics_match_hardware_component(path):
+    launch_file = rel(path)
     nodes = stepper_nodes(path)
-    assert nodes, f'{launch_file} starts no stepper_driver_node'
     states = []
     for line, params, remaps in nodes:
         where = f'{launch_file}:{line}'
-        for key in ('drive_input', 'drive_output', 'state'):
+        suffixes = {'drive_input': 'cmd_vel', 'drive_output': 'feedback', 'state': 'state'}
+        if launch_file in NO_STATE_REMAP:
+            del suffixes['state']
+        wheels = set()
+        for key, suffix in suffixes.items():
             assert key in remaps, f'{where}: {key} not remapped'
-            assert remaps[key].startswith(prefix), (
-                f'{where}: {key} -> {remaps[key]}, cmexa_base uses {prefix}<wheel>/...')
-        states.append(remaps['state'])
-    assert len(states) == len(set(states)), f'drivers share a state topic: {states}'
+            m = WHEEL_TOPIC.match(remaps[key])
+            assert m and m.group(3) == suffix, (
+                f'{where}: {key} -> {remaps[key]}, expected /cmexa_base/<wheel>/{suffix}')
+            wheels.add(m.group(1, 2))
+        assert len(wheels) == 1, f'{where}: remaps mix several wheels: {remaps}'
+        states.append(remaps['drive_input'])
+    assert len(states) == len(set(states)), f'drivers share a wheel: {states}'
 
 
 # --- robot description ------------------------------------------------------------
@@ -428,4 +434,4 @@ def test_motor_feedback_bridge_matches_hardware_component(robot):
     feedback = [b[2] for b in bridges.values() if b[1].endswith('TinkerStepperFeedback')]
     assert feedback, f'{robot}: no motor feedback bridged'
     for topic in feedback:
-        assert topic.startswith(f'/{robot}/'), f'{robot}: {topic} is not published by cmexa_base'
+        assert WHEEL_TOPIC.match(topic), f'{robot}: no stepper driver publishes {topic}'
