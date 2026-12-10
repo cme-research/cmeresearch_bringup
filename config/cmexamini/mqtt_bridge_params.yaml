@@ -43,8 +43,8 @@ mqtt_bridge_node:
       # --- Navigation status (state + live NavigateToPose feedback) ---
       bridge8: ["mqtt_bridge.bridge:RosToMqttBridge","cmeresearch_msgs.msg:NavStatus","/nav_status","~/navigation/status"]
       # --- Motor feedback (2 driven wheels: front_right + rear_left) ---
-      bridge9: ["mqtt_bridge.bridge:RosToMqttBridge","cmeresearch_msgs.msg:TinkerStepperFeedback","/cmexamini/front_right/feedback","~/base/front_right/feedback"]
-      bridge10: ["mqtt_bridge.bridge:RosToMqttBridge","cmeresearch_msgs.msg:TinkerStepperFeedback","/cmexamini/rear_left/feedback","~/base/rear_left/feedback"]
+      bridge9: ["mqtt_bridge.bridge:RosToMqttBridge","cmeresearch_msgs.msg:TinkerStepperFeedback","/cmexa_base/front_right/feedback","~/base/front_right/feedback"]
+      bridge10: ["mqtt_bridge.bridge:RosToMqttBridge","cmeresearch_msgs.msg:TinkerStepperFeedback","/cmexa_base/rear_left/feedback","~/base/rear_left/feedback"]
       # --- System diagnostics ---
       bridge11: ["mqtt_bridge.bridge:RosToMqttBridge","diagnostic_msgs.msg:DiagnosticArray","/diagnostics","~/diagnostics"]
       # --- System stats (CPU / memory / temperature / RPi throttle) ---
