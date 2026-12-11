@@ -435,3 +435,26 @@ def test_motor_feedback_bridge_matches_hardware_component(robot):
     assert feedback, f'{robot}: no motor feedback bridged'
     for topic in feedback:
         assert WHEEL_TOPIC.match(topic), f'{robot}: no stepper driver publishes {topic}'
+
+
+NAV_LAUNCH = sorted(ROOT.glob('launch/*_nav_*.launch.py'))
+
+
+@pytest.mark.parametrize('path', NAV_LAUNCH, ids=rel)
+def test_nav_launch_has_one_localizer_and_the_map_manager(path):
+    text = path.read_text()
+    assert "'use_localization': 'False'" in text, (
+        f'{rel(path)}: Nav2 would start AMCL and map_server next to slam_toolbox')
+    assert "executable='map_manager.py'" in text
+    mode = 'localization' if 'localization' in path.name else 'mapping'
+    assert f"'mode': '{mode}'" in text
+
+
+@pytest.mark.parametrize('robot', ['cmexaiii', 'cmexamini'])
+def test_map_manager_is_bridged(robot):
+    _, bridges = _bridges(CONFIG_DIR / robot / 'mqtt_bridge_params.yaml')
+    wired = list(bridges.values())
+    assert ['mqtt_bridge.bridge:MqttToRosBridge', 'std_msgs.msg:String',
+            '~/map/command', '/map_manager/command'] in wired
+    assert ['mqtt_bridge.bridge:RosToMqttBridge', 'std_msgs.msg:String',
+            '/map_manager/status', '~/map/status'] in wired

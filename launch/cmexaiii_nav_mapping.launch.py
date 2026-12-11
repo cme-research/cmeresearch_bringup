@@ -29,15 +29,6 @@ def generate_launch_description():
 
     declared_arguments.append(
         DeclareLaunchArgument(
-            "nav_map_filepath",
-            default_value=launch.substitutions.TextSubstitution(text=os.path.join(
-                get_package_share_directory('cmeresearch_environments'), 'envs/house/map.yaml')),
-            description="Path to nav2 map yaml file",
-        )
-    )
-
-    declared_arguments.append(
-        DeclareLaunchArgument(
             "slam_config_filepath",
             default_value=launch.substitutions.TextSubstitution(text=os.path.join(
                 get_package_share_directory('cmeresearch_bringup'), 'config/cmexaiii/slam_params.yaml')),
@@ -45,8 +36,12 @@ def generate_launch_description():
         )
     )
 
+    declared_arguments.append(
+        DeclareLaunchArgument(
+            "maps_dir", default_value='/maps', description="Folder with the saved maps"))
+
     nav_config_filepath = LaunchConfiguration("nav_config_filepath")
-    nav_map_filepath = LaunchConfiguration("nav_map_filepath")
+    maps_dir = LaunchConfiguration("maps_dir")
     use_sim_time = LaunchConfiguration("use_sim_time")
     slam_config_filepath = LaunchConfiguration("slam_config_filepath")
 
@@ -56,7 +51,10 @@ def generate_launch_description():
         PythonLaunchDescriptionSource([nav2_launch_file_dir, '/bringup_launch.py']),
         launch_arguments={
             'use_namespace': 'False',
-            'map': nav_map_filepath,
+            # slam_toolbox alone provides /map and map->odom, in both modes. Without
+            # this, Nav2 also starts AMCL and a map_server: a second localizer
+            # and a second, different /map.
+            'use_localization': 'False',
             'use_sim_time': use_sim_time,
             'params_file': nav_config_filepath,
         }.items(),
@@ -92,4 +90,19 @@ def generate_launch_description():
         }],
     )
 
-    return LaunchDescription(declared_arguments + [nav2_bringup, delayed_slam, rosbridge_websocket])
+    # Saves maps for the webapp and reports which map is in use.
+    map_manager = Node(
+        package='cmeresearch_bringup',
+        executable='map_manager.py',
+        name='map_manager',
+        output='screen',
+        respawn=True,
+        respawn_delay=2.0,
+        parameters=[{
+            'mode': 'mapping',
+            'maps_dir': maps_dir,
+        }],
+    )
+
+    return LaunchDescription(
+        declared_arguments + [nav2_bringup, delayed_slam, rosbridge_websocket, map_manager])
