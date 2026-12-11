@@ -3,6 +3,8 @@ from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, Time
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
+from launch_ros.parameter_descriptions import ParameterValue
+from nav2_common.launch import RewrittenYaml
 import launch.substitutions
 from ament_index_python.packages import get_package_share_directory
 import os
@@ -27,17 +29,7 @@ def generate_launch_description():
         )
     )
 
-    # In localization mode the nav2 map comes from the volume-mounted /maps directory.
-    # Save a map there first with: ros2 run nav2_map_server map_saver_cli -f /maps/cmexaiii_house
-    declared_arguments.append(
-        DeclareLaunchArgument(
-            "nav_map_filepath",
-            default_value='/maps/cmexaiii_house.yaml',
-            description="Path to nav2 map yaml file (volume-mounted)",
-        )
-    )
-
-    # slam_params_localization.yaml sets mode:localization and map_file_name:/maps/cmexaiii_house
+    # slam_params_localization.yaml sets mode:localization; map_name below selects the map
     declared_arguments.append(
         DeclareLaunchArgument(
             "slam_config_filepath",
@@ -48,8 +40,20 @@ def generate_launch_description():
         )
     )
 
+    declared_arguments.append(
+        DeclareLaunchArgument(
+            "maps_dir", default_value='/maps', description="Folder with the saved maps"))
+
+    # compose sets NAV_MAP from ros.nav_map in robot.yaml.
+    declared_arguments.append(
+        DeclareLaunchArgument(
+            "map_name",
+            default_value=os.environ.get('NAV_MAP') or 'cmexaiii_house',
+            description="Name of the saved map to load"))
+
     nav_config_filepath = LaunchConfiguration("nav_config_filepath")
-    nav_map_filepath = LaunchConfiguration("nav_map_filepath")
+    maps_dir = LaunchConfiguration("maps_dir")
+    map_name = LaunchConfiguration("map_name")
     use_sim_time = LaunchConfiguration("use_sim_time")
     slam_config_filepath = LaunchConfiguration("slam_config_filepath")
 
@@ -59,7 +63,10 @@ def generate_launch_description():
         PythonLaunchDescriptionSource([nav2_launch_file_dir, '/bringup_launch.py']),
         launch_arguments={
             'use_namespace': 'False',
-            'map': nav_map_filepath,
+            # slam_toolbox alone provides /map and map->odom, in both modes. Without
+            # this, Nav2 also starts AMCL and a map_server: a second localizer
+            # and a second, different /map.
+            'use_localization': 'False',
             'use_sim_time': use_sim_time,
             'params_file': nav_config_filepath,
         }.items(),
@@ -71,7 +78,10 @@ def generate_launch_description():
         PythonLaunchDescriptionSource([slam_toolbox_launch_dir, '/localization_launch.py']),
         launch_arguments={
             'use_sim_time': use_sim_time,
-            'slam_params_file': slam_config_filepath,
+            'slam_params_file': RewrittenYaml(
+                source_file=slam_config_filepath,
+                param_rewrites={'map_file_name': [maps_dir, '/', map_name]},
+                convert_types=True),
         }.items(),
     )
 
@@ -99,4 +109,20 @@ def generate_launch_description():
         }],
     )
 
-    return LaunchDescription(declared_arguments + [nav2_bringup, delayed_slam, rosbridge_websocket])
+    # Saves maps for the webapp and reports which map is in use.
+    map_manager = Node(
+        package='cmeresearch_bringup',
+        executable='map_manager.py',
+        name='map_manager',
+        output='screen',
+        respawn=True,
+        respawn_delay=2.0,
+        parameters=[{
+            'mode': 'localization',
+            'maps_dir': maps_dir,
+            'map_name': ParameterValue(map_name, value_type=str),
+        }],
+    )
+
+    return LaunchDescription(
+        declared_arguments + [nav2_bringup, delayed_slam, rosbridge_websocket, map_manager])

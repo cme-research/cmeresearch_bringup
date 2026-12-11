@@ -12,7 +12,7 @@ mqtt_bridge_node:
       private_path: "cmeresearch/cmexamini-001"
     serializer: json:dumps
     deserializer: json:loads
-    n_bridges: 13
+    n_bridges: 15
     bridge:
       # --- Commands ---
       # Webapp publishes JSON-encoded TwistStamped on
@@ -49,3 +49,6 @@ mqtt_bridge_node:
       bridge11: ["mqtt_bridge.bridge:RosToMqttBridge","diagnostic_msgs.msg:DiagnosticArray","/diagnostics","~/diagnostics"]
       # --- System stats (CPU / memory / temperature / RPi throttle) ---
       bridge12: ["mqtt_bridge.bridge:RosToMqttBridge","cmeresearch_msgs.msg:SystemStats","/system_stats","~/system/stats"]
+      # --- Maps (map_manager in the nav container) ---
+      bridge14: ["mqtt_bridge.bridge:MqttToRosBridge","std_msgs.msg:String","~/map/command","/map_manager/command"]
+      bridge15: ["mqtt_bridge.bridge:RosToMqttBridge","std_msgs.msg:String","/map_manager/status","~/map/status"]

@@ -18,6 +18,11 @@
   <exec_depend>teleop_twist_joy</exec_depend>
   <exec_depend>web_video_server</exec_depend>
   <exec_depend>nav2_bringup</exec_depend>
+  <exec_depend>nav2_common</exec_depend>
+  <!-- map_manager -->
+  <exec_depend>nav_msgs</exec_depend>
+  <exec_depend>rclpy</exec_depend>
+  <exec_depend>std_msgs</exec_depend>
   <exec_depend>slam_toolbox</exec_depend>
   <!-- rosbridge WebSocket server: streams /map (and future topics) to the web dashboard's live SLAM viewer -->
   <exec_depend>rosbridge_suite</exec_depend>

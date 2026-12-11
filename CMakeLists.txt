@@ -25,6 +25,7 @@ if(BUILD_TESTING)
     # Static consistency checks of launch files and configs (no other packages needed).
     find_package(ament_cmake_pytest REQUIRED)
     ament_add_pytest_test(test_bringup_config test/test_bringup_config.py TIMEOUT 120)
+    ament_add_pytest_test(test_map_manager test/test_map_manager.py TIMEOUT 60)
 endif()
 
 ## Mark other files for installation (e.g. launch and bag files, etc.)
@@ -162,6 +163,11 @@ install(FILES
     driver/teleop_xinput.launch.py
     driver/dual_laser_merger.launch.py
     DESTINATION share/${PROJECT_NAME}/launch
+)
+
+install(PROGRAMS
+    scripts/map_manager.py
+    DESTINATION lib/${PROJECT_NAME}
 )
 
 #ROS2
