@@ -6,6 +6,8 @@ Runs next to slam_toolbox in the nav container. The webapp talks to it over the
 mqtt_bridge, in JSON inside std_msgs/String:
 
   /map_manager/command   {"id": "...", "action": "save", "name": "hall_1"}
+                         with "navigate": true the robot's position is kept for
+                         the next start in localization mode on that map
   /map_manager/status    mode, map_id, saved maps and the last result (2 s)
 
 Saving <name> writes to maps_dir:
@@ -20,6 +22,7 @@ replacing it would send the robot to the wrong place.
 import json
 import os
 import re
+import time
 from datetime import datetime
 from pathlib import Path
 
@@ -31,6 +34,11 @@ NAME_RE = re.compile(r'^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$')
 TMP_PREFIX = '.saving_'
 GRAPH_SUFFIXES = ('.data', '.posegraph')
 SAVE_TIMEOUT_S = 60.0
+POSE_MAX_AGE_S = 2.0
+# Position handed from "save & navigate" to the localization start after it.
+START_POSE_FILE = '.start_pose.json'
+START_POSE_MAX_AGE_S = 300.0
+RELOCATE_TIMEOUT_S = 60.0
 
 
 def valid_name(name):
@@ -72,6 +80,37 @@ def current_map_id(mode, map_name, session, maps):
     return map_name if any(m['name'] == map_name for m in maps) else None
 
 
+def write_start_pose(maps_dir, map_name, pose):
+    """Keep pose, a dict of x, y, z and w, for the next start on map_name."""
+    path = Path(maps_dir) / START_POSE_FILE
+    tmp = path.with_suffix('.tmp')
+    tmp.write_text(json.dumps({'map': map_name, 'time': time.time(), 'pose': pose}))
+    os.replace(tmp, path)
+
+
+def take_start_pose(maps_dir, map_name):
+    """
+    Return the pose kept for map_name, or None, and forget it.
+
+    It is used once and only right after the switch: later the robot may have
+    been moved, and a wrong start position is worse than none.
+    """
+    path = Path(maps_dir) / START_POSE_FILE
+    try:
+        data = json.loads(path.read_text())
+    except (OSError, ValueError):
+        data = None
+    path.unlink(missing_ok=True)
+    try:
+        if data['map'] != map_name:
+            return None
+        if not 0 <= time.time() - data['time'] <= START_POSE_MAX_AGE_S:
+            return None
+        return {key: float(data['pose'][key]) for key in ('x', 'y', 'z', 'w')}
+    except (KeyError, TypeError, ValueError):
+        return None
+
+
 def grid_to_pgm(width, height, data):
     """Convert occupancy values (row 0 at the bottom) to a binary PGM."""
     pixels = bytearray()
@@ -95,11 +134,13 @@ class MapManager(Node):
     def __init__(self):
         """Set up parameters and interfaces."""
         # Imported here so the functions above can be tested without ROS messages.
+        from geometry_msgs.msg import PoseStamped, PoseWithCovarianceStamped
         from nav_msgs.msg import OccupancyGrid
         from slam_toolbox.srv import SerializePoseGraph
         from std_msgs.msg import String
         super().__init__('map_manager')
         self._String = String
+        self._PoseWithCovarianceStamped = PoseWithCovarianceStamped
         self._SerializePoseGraph = SerializePoseGraph
         self._dir = Path(self.declare_parameter('maps_dir', '/maps').value)
         self._mode = self.declare_parameter('mode', 'mapping').value
@@ -110,15 +151,29 @@ class MapManager(Node):
         self._deadline = None
         self._grid = None
         self._last_id = None
+        self._pose = None        # (monotonic time, {x, y, z, w}) on the map
+        self._keep_pose_for = None   # map the position is being kept for
+        self._start_pose = None      # position still to be given to SLAM
+        self._start_pose_sent = None
+        self._relocate_failed = False
 
         latched = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
         self.create_subscription(OccupancyGrid, '/map', self._on_map, latched)
         self.create_subscription(String, '~/command', self._on_command, 10)
+        self.create_subscription(PoseStamped, '/robot_pose', self._on_pose, 10)
+        self._initialpose_pub = self.create_publisher(
+            PoseWithCovarianceStamped, '/initialpose', 10)
         self._status_pub = self.create_publisher(String, '~/status', 10)
         self._client = self.create_client(
             SerializePoseGraph, '/slam_toolbox/serialize_map')
         self._clear_tmp()
+        self._started = time.monotonic()
+        if self._mode == 'localization':
+            self._start_pose = take_start_pose(self._dir, self._map_name)
+        else:
+            (self._dir / START_POSE_FILE).unlink(missing_ok=True)
         self.create_timer(2.0, self._publish_status)
+        self.create_timer(1.0, self._handle_start_pose)
         self.get_logger().info(
             f'mode: {self._mode}, maps in {self._dir}, '
             + (f'map: {self._map_name}' if self._mode == 'localization'
@@ -127,14 +182,71 @@ class MapManager(Node):
     def _on_map(self, msg):
         self._grid = msg
 
+    def _on_pose(self, msg):
+        p, q = msg.pose.position, msg.pose.orientation
+        self._pose = (time.monotonic(), {'x': p.x, 'y': p.y, 'z': q.z, 'w': q.w})
+
+    def _current_pose(self):
+        if self._pose is None or time.monotonic() - self._pose[0] > POSE_MAX_AGE_S:
+            return None
+        return self._pose[1]
+
+    def _handle_start_pose(self):
+        if self._keep_pose_for:
+            # Until this container is restarted, so that a robot that still
+            # moved a little starts from where it really is.
+            pose = self._current_pose()
+            if pose:
+                write_start_pose(self._dir, self._keep_pose_for, pose)
+            return
+        if self._start_pose is None or self._relocate_failed:
+            return
+        now = time.monotonic()
+        if self._start_pose_sent is not None:
+            if self._is_at(self._start_pose):
+                self.get_logger().info('Position taken over from mapping')
+                self._start_pose = None
+                return
+        if now - self._started > RELOCATE_TIMEOUT_S:
+            self._relocate_failed = True
+            self._result = {'id': '', 'ok': False, 'name': self._map_name, 'message':
+                            'The robot could not be located on the map. Load the map again.'}
+            self.get_logger().error(self._result['message'])
+            return
+        # SLAM has loaded the map once it publishes it. Repeat every 3 s.
+        if self._grid is None or self._initialpose_pub.get_subscription_count() == 0:
+            return
+        if self._start_pose_sent is not None and now - self._start_pose_sent < 3.0:
+            return
+        msg = self._PoseWithCovarianceStamped()
+        msg.header.frame_id = 'map'
+        msg.header.stamp = self.get_clock().now().to_msg()
+        msg.pose.pose.position.x = self._start_pose['x']
+        msg.pose.pose.position.y = self._start_pose['y']
+        msg.pose.pose.orientation.z = self._start_pose['z']
+        msg.pose.pose.orientation.w = self._start_pose['w']
+        self._initialpose_pub.publish(msg)
+        self._start_pose_sent = now
+
+    def _is_at(self, target):
+        pose = self._current_pose()
+        if pose is None or self._pose[0] < self._start_pose_sent + 0.5:
+            return False
+        return (abs(pose['x'] - target['x']) < 0.3 and abs(pose['y'] - target['y']) < 0.3
+                # |q1 . q2|: 0.98 is about 23 degrees
+                and abs(pose['z'] * target['z'] + pose['w'] * target['w']) > 0.98)
+
     def _publish_status(self):
         if self._saving and self.get_clock().now() > self._deadline:
             self._finish(False, 'Saving timed out')
         maps = list_maps(self._dir)
         self._status_pub.publish(self._String(data=json.dumps({
             'mode': self._mode,
-            'map_id': current_map_id(
+            # None also while the robot's position on the map is being restored,
+            # so that nobody sends it to a pose meanwhile.
+            'map_id': None if self._start_pose else current_map_id(
                 self._mode, self._map_name, self._session, maps),
+            'locating': self._start_pose is not None and not self._relocate_failed,
             'map_name': self._map_name if self._mode == 'localization' else '',
             'map_available': self._grid is not None,
             'maps': maps,
@@ -146,6 +258,7 @@ class MapManager(Node):
         try:
             cmd = json.loads(msg.data)
             action, name, cmd_id = cmd['action'], cmd.get('name', ''), cmd.get('id', '')
+            navigate = cmd.get('navigate') is True
         except (ValueError, KeyError, TypeError, AttributeError):
             self.get_logger().warning('Ignoring malformed map command')
             return
@@ -163,6 +276,7 @@ class MapManager(Node):
             self._saving = (cmd_id, name if isinstance(name, str) else '')
             self._finish(False, error)
             return
+        self._navigate = navigate
         self._start_save(cmd_id, name)
 
     def _why_not_save(self, name):
@@ -222,16 +336,27 @@ class MapManager(Node):
                 self._path(name, suffix).unlink(missing_ok=True)
             self._finish(False, f'Map {name} could not be saved: {e}')
             return
-        self._finish(True, f'Map {name} saved')
+        kept = False
+        if self._navigate:
+            pose = self._current_pose()
+            try:
+                if pose:
+                    write_start_pose(self._dir, name, pose)
+                    self._keep_pose_for = name
+                    kept = True
+            except OSError as e:
+                self.get_logger().error(f'Could not keep the position: {e}')
+        self._finish(True, f'Map {name} saved', start_pose=kept)
 
     def _clear_tmp(self):
         for path in self._dir.glob(f'{TMP_PREFIX}*'):
             path.unlink(missing_ok=True)
 
-    def _finish(self, ok, message):
+    def _finish(self, ok, message, start_pose=False):
         cmd_id, name = self._saving
         self._saving = None
-        self._result = {'id': cmd_id, 'ok': ok, 'name': name, 'message': message}
+        self._result = {'id': cmd_id, 'ok': ok, 'name': name, 'message': message,
+                        'start_pose': start_pose}
         log = self.get_logger()
         if ok:
             log.info(message)

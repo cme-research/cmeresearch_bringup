@@ -61,3 +61,35 @@ def test_yaml_keeps_unknown_unknown():
     assert data['origin'] == [-1.5, 2.0, 0]
     unknown = (255 - 205) / 255
     assert data['free_thresh'] <= unknown < data['occupied_thresh']
+
+
+POSE = {'x': 1.5, 'y': -2.0, 'z': 0.6, 'w': 0.8}
+
+
+def test_start_pose_is_used_once(tmp_path):
+    mm.write_start_pose(tmp_path, 'hall', POSE)
+    assert mm.take_start_pose(tmp_path, 'hall') == POSE
+    assert mm.take_start_pose(tmp_path, 'hall') is None
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_start_pose_of_another_map_is_dropped(tmp_path):
+    mm.write_start_pose(tmp_path, 'hall', POSE)
+    assert mm.take_start_pose(tmp_path, 'office') is None
+    assert mm.take_start_pose(tmp_path, 'hall') is None
+
+
+@pytest.mark.parametrize('shift', [-mm.START_POSE_MAX_AGE_S - 1, 3600])
+def test_start_pose_must_be_recent(tmp_path, monkeypatch, shift):
+    now = mm.time.time()
+    monkeypatch.setattr(mm.time, 'time', lambda: now + shift)
+    mm.write_start_pose(tmp_path, 'hall', POSE)
+    monkeypatch.setattr(mm.time, 'time', lambda: now)
+    assert mm.take_start_pose(tmp_path, 'hall') is None
+
+
+@pytest.mark.parametrize('text', ['', 'x', '[]', '{}', 'null', '{"map": "hall"}',
+                                  '{"map": "hall", "time": "x", "pose": {}}'])
+def test_broken_start_pose_is_ignored(tmp_path, text):
+    (tmp_path / mm.START_POSE_FILE).write_text(text)
+    assert mm.take_start_pose(tmp_path, 'hall') is None
