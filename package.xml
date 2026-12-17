@@ -16,7 +16,6 @@
        CI skips them via rosdep-skip-keys, the images build them from source. -->
   <exec_depend>ament_index_python</exec_depend>
   <exec_depend>cmeresearch_description</exec_depend>
-  <exec_depend>cmeresearch_environments</exec_depend>
   <exec_depend>cmeresearch_robot_state</exec_depend>
   <exec_depend>cmeresearch_stepper_driver</exec_depend>
   <exec_depend>controller_manager</exec_depend>
@@ -34,7 +33,6 @@
   <exec_depend>rosbridge_server</exec_depend>
   <exec_depend>slam_toolbox</exec_depend>
   <exec_depend>teleop_twist_joy</exec_depend>
-  <exec_depend>tf2_ros</exec_depend>
   <exec_depend>topic_tools</exec_depend>
   <exec_depend>twist_mux</exec_depend>
 
