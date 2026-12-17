@@ -24,6 +24,11 @@ YAML_FILES = sorted(
     p for d in ('config',) for ext in ('*.yaml', '*.yml')
     for p in (ROOT / d).rglob(ext))
 ROBOTS_WITH_TWIST_MUX = ('cmexa', 'cmexaiii', 'cmexamini')
+# Robots deployed with <robot>_hardware / <robot>_nav_* launch files.
+ROBOTS = ('cmexa', 'cmexaiii', 'cmexamini')
+# Robots that run another robot's launch files with robot:=<name>; they differ
+# only in the description (urdf/<robot>/) and in config/<robot>/.
+SHARED_LAUNCH = {'cmexa': 'cmexaiii'}
 
 # Launch file -> config path (relative to the package share dir) that it loads
 # but that is missing from the source tree or the CMake install rules.
@@ -406,7 +411,7 @@ def test_mqtt_bridge_count_matches(path):
     assert sorted(bridges) == sorted(f'bridge{i}' for i in range(1, params['n_bridges'] + 1))
 
 
-@pytest.mark.parametrize('robot', ['cmexaiii', 'cmexamini'])
+@pytest.mark.parametrize('robot', ROBOTS)
 def test_webapp_navigation_goal_is_bridged_to_nav2(robot):
     # Webapp "Navigate to pose" publishes a map-frame PoseStamped on
     # ~/amr_control/move_base_goal; Nav2's bt_navigator listens on /goal_pose.
@@ -415,7 +420,7 @@ def test_webapp_navigation_goal_is_bridged_to_nav2(robot):
             '~/amr_control/move_base_goal', '/goal_pose'] in bridges.values()
 
 
-@pytest.mark.parametrize('robot', ['cmexaiii', 'cmexamini'])
+@pytest.mark.parametrize('robot', ROBOTS)
 def test_motor_feedback_bridge_matches_hardware_component(robot):
     # The webapp's motor panel reads ~/base/<wheel>/feedback, bridged from the
     # topic the stepper driver publishes (= cmexa_base's ~/<wheel>/feedback).
@@ -426,7 +431,8 @@ def test_motor_feedback_bridge_matches_hardware_component(robot):
         assert WHEEL_TOPIC.match(topic), f'{robot}: no stepper driver publishes {topic}'
 
 
-NAV_LAUNCH = sorted(ROOT.glob('launch/*_nav_*.launch.py'))
+NAV_LAUNCH = sorted(p for p in ROOT.glob('launch/*_nav_*.launch.py')
+                    if p.name.split('_nav_')[0] not in SHARED_LAUNCH)
 
 
 @pytest.mark.parametrize('path', NAV_LAUNCH, ids=rel)
@@ -439,7 +445,29 @@ def test_nav_launch_has_one_localizer_and_the_map_manager(path):
     assert f"'mode': '{mode}'" in text
 
 
-@pytest.mark.parametrize('robot', ['cmexaiii', 'cmexamini'])
+@pytest.mark.parametrize('kind', ['hardware', 'nav_mapping', 'nav_localization'])
+@pytest.mark.parametrize('robot', sorted(SHARED_LAUNCH))
+def test_shared_launch_file_runs_the_other_robot_with_its_name(robot, kind):
+    # cmexa_hardware.launch.py must start cmexaiii_hardware.launch.py with
+    # robot:=cmexa, so the description and config/cmexa/ are used.
+    text = (ROOT / 'launch' / f'{robot}_{kind}.launch.py').read_text()
+    assert f"'{SHARED_LAUNCH[robot]}_{kind}.launch.py'" in text
+    assert f"{{'robot': '{robot}'}}" in text
+    shared = (ROOT / 'launch' / f'{SHARED_LAUNCH[robot]}_{kind}.launch.py').read_text()
+    assert 'DeclareLaunchArgument(\n            "robot"' in shared, 'shared file has no robot argument'
+    assert f'config/{SHARED_LAUNCH[robot]}' not in shared, 'shared file hard-codes its config dir'
+
+
+@pytest.mark.parametrize('kind', ['hardware', 'nav_mapping', 'nav_localization'])
+@pytest.mark.parametrize('robot', ROBOTS)
+def test_robot_has_launch_and_configs(robot, kind):
+    assert (ROOT / 'launch' / f'{robot}_{kind}.launch.py').exists()
+    for name in ('nav_params.yaml', 'slam_params.yaml', 'slam_params_localization.yaml',
+                 'mqtt_bridge_params.yaml', 'twist_mux_topics.yaml', 'twist_mux_locks.yaml'):
+        assert (CONFIG_DIR / robot / name).exists(), f'{robot}: config/{robot}/{name} missing'
+
+
+@pytest.mark.parametrize('robot', ROBOTS)
 def test_map_manager_is_bridged(robot):
     _, bridges = _bridges(CONFIG_DIR / robot / 'mqtt_bridge_params.yaml')
     wired = list(bridges.values())

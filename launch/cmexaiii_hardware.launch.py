@@ -3,11 +3,8 @@ from launch.actions import DeclareLaunchArgument, RegisterEventHandler, IncludeL
 from launch_ros.actions import Node
 from launch.event_handlers import OnProcessExit
 from launch.substitutions import Command, FindExecutable, PathJoinSubstitution, LaunchConfiguration, EnvironmentVariable
-from ament_index_python.packages import get_package_share_directory
 from launch_ros.parameter_descriptions import ParameterValue
 from launch_ros.substitutions import FindPackageShare
-import launch
-import os
 
 
 def generate_launch_description():
@@ -30,7 +27,8 @@ def generate_launch_description():
         DeclareLaunchArgument(
             "robot",
             default_value=EnvironmentVariable("ROBOT", default_value="cmexaiii"),
-            description="Name of the robot.",
+            description="Name of the robot: selects urdf/<robot>/ in cmeresearch_description "
+                        "and config/<robot>/ here. cmexa and cmexaiii share this launch file.",
         )
     )
     declared_arguments.append(
@@ -154,10 +152,8 @@ def generate_launch_description():
     declared_arguments.append(
         DeclareLaunchArgument(
             "config_filepath",
-            default_value=[
-                launch.substitutions.TextSubstitution(text=os.path.join(
-                    get_package_share_directory('cmeresearch_bringup'), 'config/cmexaiii/', '')),
-                joy_config, launch.substitutions.TextSubstitution(text='.yaml')],
+            default_value=PathJoinSubstitution(
+                [FindPackageShare("cmeresearch_bringup"), "config", robot, [joy_config, ".yaml"]]),
             description="Create filepath to config file",
         )
     )
@@ -183,10 +179,8 @@ def generate_launch_description():
     declared_arguments.append(
         DeclareLaunchArgument(
             "mqtt_bridge_config",
-            default_value=[
-                launch.substitutions.TextSubstitution(text=os.path.join(
-                    get_package_share_directory('cmeresearch_bringup'), 'config/cmexaiii/', '')),
-                'mqtt_bridge_params', launch.substitutions.TextSubstitution(text='.yaml')],
+            default_value=PathJoinSubstitution(
+                [FindPackageShare("cmeresearch_bringup"), "config", robot, "mqtt_bridge_params.yaml"]),
             description="Create filepath to config file",
         )
     )
@@ -202,10 +196,10 @@ def generate_launch_description():
     )
 
     # Twist mux
-    default_config_locks = os.path.join(get_package_share_directory('cmeresearch_bringup'),
-                                        'config/cmexaiii', 'twist_mux_locks.yaml')
-    default_config_topics = os.path.join(get_package_share_directory('cmeresearch_bringup'),
-                                         'config/cmexaiii', 'twist_mux_topics.yaml')
+    default_config_locks = PathJoinSubstitution(
+        [FindPackageShare("cmeresearch_bringup"), "config", robot, "twist_mux_locks.yaml"])
+    default_config_topics = PathJoinSubstitution(
+        [FindPackageShare("cmeresearch_bringup"), "config", robot, "twist_mux_topics.yaml"])
 
     declared_arguments.append(
         DeclareLaunchArgument(

@@ -1,15 +1,23 @@
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, TimerAction
 from launch.launch_description_sources import PythonLaunchDescriptionSource
-from launch.substitutions import LaunchConfiguration
+from launch.substitutions import EnvironmentVariable, LaunchConfiguration, PathJoinSubstitution
+from launch_ros.substitutions import FindPackageShare
 from launch_ros.actions import Node
-import launch.substitutions
 from ament_index_python.packages import get_package_share_directory
 import os
 
 
 def generate_launch_description():
     declared_arguments = []
+
+    declared_arguments.append(
+        DeclareLaunchArgument(
+            "robot",
+            default_value=EnvironmentVariable("ROBOT", default_value="cmexaiii"),
+            description="Name of the robot: selects config/<robot>/. "
+                        "cmexa and cmexaiii share this launch file."))
+    robot = LaunchConfiguration("robot")
 
     declared_arguments.append(
         DeclareLaunchArgument(
@@ -21,8 +29,8 @@ def generate_launch_description():
     declared_arguments.append(
         DeclareLaunchArgument(
             "nav_config_filepath",
-            default_value=launch.substitutions.TextSubstitution(text=os.path.join(
-                get_package_share_directory('cmeresearch_bringup'), 'config/cmexaiii/nav_params.yaml')),
+            default_value=PathJoinSubstitution(
+                [FindPackageShare("cmeresearch_bringup"), "config", robot, "nav_params.yaml"]),
             description="Path to nav2 params file",
         )
     )
@@ -30,8 +38,8 @@ def generate_launch_description():
     declared_arguments.append(
         DeclareLaunchArgument(
             "slam_config_filepath",
-            default_value=launch.substitutions.TextSubstitution(text=os.path.join(
-                get_package_share_directory('cmeresearch_bringup'), 'config/cmexaiii/slam_params.yaml')),
+            default_value=PathJoinSubstitution(
+                [FindPackageShare("cmeresearch_bringup"), "config", robot, "slam_params.yaml"]),
             description="Path to slam_toolbox config file",
         )
     )

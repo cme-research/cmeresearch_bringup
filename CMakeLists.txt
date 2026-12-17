@@ -31,11 +31,17 @@ endif()
 
 
 install(FILES
- config/cmexa/pdp.config.yaml
- config/cmexa/xbox.config.yaml
- config/cmexa/joy2twist_ugv.yaml
- config/cmexa/twist_mux_topics.yaml
- config/cmexa/twist_mux_locks.yaml
+  config/cmexa/base_mecanum_controllers.yaml
+  config/cmexa/joy.yaml
+  config/cmexa/joy2twist_ugv.yaml
+  config/cmexa/mqtt_bridge_params.yaml
+  config/cmexa/nav_params.yaml
+  config/cmexa/pdp.config.yaml
+  config/cmexa/slam_params.yaml
+  config/cmexa/slam_params_localization.yaml
+  config/cmexa/twist_mux_locks.yaml
+  config/cmexa/twist_mux_topics.yaml
+  config/cmexa/xbox.config.yaml
  DESTINATION share/${PROJECT_NAME}/config/cmexa/
 )
 
@@ -78,6 +84,9 @@ install(FILES
  launch/cmexamini_nav_mapping.launch.py
  launch/cmexamini_nav_localization.launch.py
  launch/cmexaiii_hardware.launch.py
+ launch/cmexa_hardware.launch.py
+ launch/cmexa_nav_mapping.launch.py
+ launch/cmexa_nav_localization.launch.py
  launch/cmexaiii_nav_mapping.launch.py
  launch/cmexaiii_nav_localization.launch.py
 

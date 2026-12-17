@@ -13,12 +13,20 @@ development workflow, releases and robot operation are documented there in
 | Robot | Drive | Launch files |
 |---|---|---|
 | CMEXA III (`cmexaiii`) | mecanum | `cmexaiii_hardware`, `cmexaiii_nav_mapping`, `cmexaiii_nav_localization` |
+| CMEXA (`cmexa`) | mecanum | `cmexa_hardware`, `cmexa_nav_mapping`, `cmexa_nav_localization` |
 | CMEXA Mini (`cmexamini`) | diff drive | `cmexamini_hardware`, `cmexamini_nav_mapping`, `cmexamini_nav_localization` |
 
 `<robot>_hardware.launch.py` runs in the hardware container (ros2_control,
 stepper drivers, LiDAR, twist_mux, joystick, MQTT bridge, state machine).
 `<robot>_nav_mapping.launch.py` / `<robot>_nav_localization.launch.py` run in
 the nav container (Nav2, slam_toolbox, map_manager).
+
+CMEXA and CMEXA III have the same drivers and controllers; they differ only in
+the robot description (scanner positions, outer contour). The `cmexa_*` launch
+files therefore run the `cmexaiii_*` ones with `robot:=cmexa`, which selects
+`urdf/cmexa/` in cmeresearch_description and `config/cmexa/` here. The
+`cmexaiii_*` launch files take every config from `config/<robot>/`; `robot`
+defaults to `$ROBOT`, else `cmexaiii`.
 
 ## Layout
 
