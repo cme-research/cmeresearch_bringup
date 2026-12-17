@@ -8,7 +8,7 @@
   <maintainer email="info@cme-robotics.com">cmeresearch</maintainer>
   <author email="info@cme-robotics.com">cmeresearch</author>
   <url type="website">https://cme-robotics.com</url>
-  <license>GPLv3</license>
+  <license>GPL-3.0-only</license>
 
   <buildtool_depend>ament_cmake</buildtool_depend>
 

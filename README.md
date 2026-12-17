@@ -57,4 +57,4 @@ mqtt_bridge `n_bridges`, ...). Known problems are marked `xfail`.
 
 ## License
 
-GPL-3.0, see [LICENSE](LICENSE).
+GPL-3.0-only, see [LICENSE](LICENSE).
