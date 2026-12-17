@@ -1,7 +1,8 @@
+# Copyright 2026 CME Research
+# SPDX-License-Identifier: GPL-3.0-only
 import os
 
 from ament_index_python.packages import get_package_share_directory
-
 import launch
 import launch_ros.actions
 

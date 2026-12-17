@@ -1,6 +1,7 @@
 # Copyright 2026 CME Research
 # SPDX-License-Identifier: GPL-3.0-only
-"""CMEXA nav_mapping bringup.
+"""
+CMEXA nav_mapping bringup.
 
 CMEXA and CMEXA III share drivers, controllers and parameters; only the robot
 description differs (scanner positions, outer contour). This file runs

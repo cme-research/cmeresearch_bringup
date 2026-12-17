@@ -1,4 +1,7 @@
-"""Static consistency checks for cmeresearch_bringup launch files and configs.
+# Copyright 2026 CME Research
+# SPDX-License-Identifier: GPL-3.0-only
+"""
+Static consistency checks for cmeresearch_bringup launch files and configs.
 
 Pure file analysis (yaml + ast), so it needs no other cme packages at test time.
 
@@ -8,10 +11,10 @@ fixing a known one makes the xfail "unexpectedly pass" so the list gets cleaned 
 """
 
 import ast
+from collections import defaultdict
 import math
 import pathlib
 import re
-from collections import defaultdict
 
 import pytest
 import yaml
@@ -375,7 +378,8 @@ LIMIT_KEY = re.compile(r'(max|min)_(velocity|acceleration|deceleration|jerk)(_re
 
 @pytest.mark.parametrize('path', sorted((ROOT / 'config').rglob('*controllers.yaml')), ids=rel)
 def test_controller_limits_are_not_zero(path):
-    """control_toolbox::RateLimiter applies every limit that is not NaN.
+    """
+    control_toolbox::RateLimiter applies every limit that is not NaN.
 
     The has_*_limits flags are ignored by current ros2_controllers, so a limit of
     0.0 (e.g. max_jerk: 0.0 meant as "unused") is active and pins the commanded
@@ -454,7 +458,8 @@ def test_shared_launch_file_runs_the_other_robot_with_its_name(robot, kind):
     assert f"'{SHARED_LAUNCH[robot]}_{kind}.launch.py'" in text
     assert f"{{'robot': '{robot}'}}" in text
     shared = (ROOT / 'launch' / f'{SHARED_LAUNCH[robot]}_{kind}.launch.py').read_text()
-    assert 'DeclareLaunchArgument(\n            "robot"' in shared, 'shared file has no robot argument'
+    assert re.search(r'DeclareLaunchArgument\(\s*[\'"]robot[\'"]', shared), (
+        'shared file has no robot argument')
     assert f'config/{SHARED_LAUNCH[robot]}' not in shared, 'shared file hard-codes its config dir'
 
 

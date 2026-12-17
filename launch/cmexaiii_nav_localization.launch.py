@@ -1,13 +1,20 @@
+# Copyright 2026 CME Research
+# SPDX-License-Identifier: GPL-3.0-only
+import os
+
+from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, TimerAction
+from launch.actions import DeclareLaunchArgument
+from launch.actions import IncludeLaunchDescription
+from launch.actions import TimerAction
 from launch.launch_description_sources import PythonLaunchDescriptionSource
-from launch.substitutions import EnvironmentVariable, LaunchConfiguration, PathJoinSubstitution
-from launch_ros.substitutions import FindPackageShare
+from launch.substitutions import EnvironmentVariable
+from launch.substitutions import LaunchConfiguration
+from launch.substitutions import PathJoinSubstitution
 from launch_ros.actions import Node
 from launch_ros.parameter_descriptions import ParameterValue
+from launch_ros.substitutions import FindPackageShare
 from nav2_common.launch import RewrittenYaml
-from ament_index_python.packages import get_package_share_directory
-import os
 
 
 def generate_launch_description():
@@ -15,11 +22,11 @@ def generate_launch_description():
 
     declared_arguments.append(
         DeclareLaunchArgument(
-            "robot",
-            default_value=EnvironmentVariable("ROBOT", default_value="cmexaiii"),
-            description="Name of the robot: selects config/<robot>/. "
-                        "cmexa and cmexaiii share this launch file."))
-    robot = LaunchConfiguration("robot")
+            'robot',
+            default_value=EnvironmentVariable('ROBOT', default_value='cmexaiii'),
+            description='Name of the robot: selects config/<robot>/. '
+                        'cmexa and cmexaiii share this launch file.'))
+    robot = LaunchConfiguration('robot')
 
     declared_arguments.append(
         DeclareLaunchArgument(
@@ -30,39 +37,40 @@ def generate_launch_description():
 
     declared_arguments.append(
         DeclareLaunchArgument(
-            "nav_config_filepath",
+            'nav_config_filepath',
             default_value=PathJoinSubstitution(
-                [FindPackageShare("cmeresearch_bringup"), "config", robot, "nav_params.yaml"]),
-            description="Path to nav2 params file",
+                [FindPackageShare('cmeresearch_bringup'), 'config', robot, 'nav_params.yaml']),
+            description='Path to nav2 params file',
         )
     )
 
     # slam_params_localization.yaml sets mode:localization; map_name below selects the map
     declared_arguments.append(
         DeclareLaunchArgument(
-            "slam_config_filepath",
+            'slam_config_filepath',
             default_value=PathJoinSubstitution(
-                [FindPackageShare("cmeresearch_bringup"), "config", robot, "slam_params_localization.yaml"]),
-            description="Path to slam_toolbox localization config file",
+                [FindPackageShare('cmeresearch_bringup'), 'config', robot,
+                 'slam_params_localization.yaml']),
+            description='Path to slam_toolbox localization config file',
         )
     )
 
     declared_arguments.append(
         DeclareLaunchArgument(
-            "maps_dir", default_value='/maps', description="Folder with the saved maps"))
+            'maps_dir', default_value='/maps', description='Folder with the saved maps'))
 
     # compose sets NAV_MAP from ros.nav_map in robot.yaml.
     declared_arguments.append(
         DeclareLaunchArgument(
-            "map_name",
+            'map_name',
             default_value=os.environ.get('NAV_MAP') or [robot, '_house'],
-            description="Name of the saved map to load"))
+            description='Name of the saved map to load'))
 
-    nav_config_filepath = LaunchConfiguration("nav_config_filepath")
-    maps_dir = LaunchConfiguration("maps_dir")
-    map_name = LaunchConfiguration("map_name")
-    use_sim_time = LaunchConfiguration("use_sim_time")
-    slam_config_filepath = LaunchConfiguration("slam_config_filepath")
+    nav_config_filepath = LaunchConfiguration('nav_config_filepath')
+    maps_dir = LaunchConfiguration('maps_dir')
+    map_name = LaunchConfiguration('map_name')
+    use_sim_time = LaunchConfiguration('use_sim_time')
+    slam_config_filepath = LaunchConfiguration('slam_config_filepath')
 
     nav2_launch_file_dir = os.path.join(get_package_share_directory('nav2_bringup'), 'launch')
 

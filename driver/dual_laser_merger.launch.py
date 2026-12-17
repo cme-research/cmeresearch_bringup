@@ -1,10 +1,16 @@
+# Copyright 2026 CME Research
+# SPDX-License-Identifier: GPL-3.0-only
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, RegisterEventHandler, IncludeLaunchDescription, GroupAction, TimerAction
-from launch.substitutions import Command, FindExecutable, PathJoinSubstitution, LaunchConfiguration, EnvironmentVariable
-from launch_ros.actions import ComposableNodeContainer, Node
-from launch_ros.descriptions import ComposableNode
-from launch_ros.substitutions import FindPackageShare
+from launch.actions import DeclareLaunchArgument
+from launch.substitutions import Command
+from launch.substitutions import EnvironmentVariable
+from launch.substitutions import FindExecutable
+from launch.substitutions import LaunchConfiguration
+from launch.substitutions import PathJoinSubstitution
+from launch_ros.actions import Node
 from launch_ros.parameter_descriptions import ParameterValue
+from launch_ros.substitutions import FindPackageShare
+
 
 def generate_launch_description():
     # Declare arguments
@@ -12,23 +18,23 @@ def generate_launch_description():
 
     declared_arguments.append(
         DeclareLaunchArgument(
-            "gui",
-            default_value="false",
-            description="Start RViz2 automatically with this launch file.",
+            'gui',
+            default_value='false',
+            description='Start RViz2 automatically with this launch file.',
         )
     )
     declared_arguments.append(
         DeclareLaunchArgument(
-            "use_mock_hardware",
-            default_value="false",
-            description="Start robot with mock hardware mirroring command to its states.",
+            'use_mock_hardware',
+            default_value='false',
+            description='Start robot with mock hardware mirroring command to its states.',
         )
     )
     declared_arguments.append(
         DeclareLaunchArgument(
-            "robot",
-            default_value=EnvironmentVariable("ROBOT", default_value="cmexa"),
-            description="Name of the robot.",
+            'robot',
+            default_value=EnvironmentVariable('ROBOT', default_value='cmexa'),
+            description='Name of the robot.',
         )
     )
 
@@ -39,30 +45,29 @@ def generate_launch_description():
             description='Use simulation time'),
     )
 
-    nav_use_sim_time = LaunchConfiguration("use_sim_time")
-
-    robot = LaunchConfiguration("robot")
-    use_mock_hardware = LaunchConfiguration("use_mock_hardware")
+    robot = LaunchConfiguration('robot')
+    use_mock_hardware = LaunchConfiguration('use_mock_hardware')
 
     robot_description_content = Command(
         [
-            PathJoinSubstitution([FindExecutable(name="xacro")]),
-            " ",
+            PathJoinSubstitution([FindExecutable(name='xacro')]),
+            ' ',
             PathJoinSubstitution(
-                [FindPackageShare("cmeresearch_description"), "urdf", robot, ["robot.urdf.xacro"]]
+                [FindPackageShare('cmeresearch_description'), 'urdf', robot, ['robot.urdf.xacro']]
             ),
-            " ",
-            "use_mock_hardware:=",
+            ' ',
+            'use_mock_hardware:=',
             use_mock_hardware,
         ]
     )
 
-    robot_description = {"robot_description": ParameterValue(robot_description_content, value_type=str)}
+    robot_description = {
+        'robot_description': ParameterValue(robot_description_content, value_type=str)}
 
     robot_state_pub_node = Node(
-        package="robot_state_publisher",
-        executable="robot_state_publisher",
-        output="both",
+        package='robot_state_publisher',
+        executable='robot_state_publisher',
+        output='both',
         parameters=[
             robot_description,
         ],

@@ -1,3 +1,5 @@
+# Copyright 2026 CME Research
+# SPDX-License-Identifier: GPL-3.0-only
 """Tests for the parts of map_manager that need no running ROS system."""
 import importlib.util
 from pathlib import Path

@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# Copyright 2026 CME Research
+# SPDX-License-Identifier: GPL-3.0-only
 """
 Save SLAM maps and report which map the robot is using.
 
@@ -19,16 +21,17 @@ Saving <name> writes to maps_dir:
 Existing maps are never overwritten: saved poses refer to a map by name, so
 replacing it would send the robot to the wrong place.
 """
+from datetime import datetime
 import json
 import os
+from pathlib import Path
 import re
 import time
-from datetime import datetime
-from pathlib import Path
 
 import rclpy
 from rclpy.node import Node
-from rclpy.qos import DurabilityPolicy, QoSProfile
+from rclpy.qos import DurabilityPolicy
+from rclpy.qos import QoSProfile
 
 NAME_RE = re.compile(r'^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$')
 TMP_PREFIX = '.saving_'
@@ -134,7 +137,8 @@ class MapManager(Node):
     def __init__(self):
         """Set up parameters and interfaces."""
         # Imported here so the functions above can be tested without ROS messages.
-        from geometry_msgs.msg import PoseStamped, PoseWithCovarianceStamped
+        from geometry_msgs.msg import PoseStamped
+        from geometry_msgs.msg import PoseWithCovarianceStamped
         from nav_msgs.msg import OccupancyGrid
         from slam_toolbox.srv import SerializePoseGraph
         from std_msgs.msg import String
