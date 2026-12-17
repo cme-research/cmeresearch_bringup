@@ -28,23 +28,12 @@ ROBOTS_WITH_TWIST_MUX = ('cmexa', 'cmexaiii', 'cmexamini')
 # Launch file -> config path (relative to the package share dir) that it loads
 # but that is missing from the source tree or the CMake install rules.
 KNOWN_BROKEN_REFERENCES = {
-    ('driver/joy2twist.launch.py', 'config/cmexa/joy2twist.yaml'):
-        'file does not exist (only joy2twist_ugv.yaml)',
-    ('launch/cmexa_omni.launch.py', 'config/cmexa/base_mecanum_controllers.yaml'):
-        'file is named cmexa_base_mecanum_controllers.yaml',
-    ('launch/cmexa_omni_navi_mapping.launch.py', 'config/cmexa/base_mecanum_controllers.yaml'):
-        'file is named cmexa_base_mecanum_controllers.yaml',
 }
 # Launch file -> cmeresearch_description xacro it loads that does not exist.
 KNOWN_BROKEN_DESCRIPTION = {
-    'launch/cmexa_omni.launch.py': 'urdf/cmexa/cmexa.urdf.xacro does not exist (robot.urdf.xacro)',
-    'launch/cmexa_omni_navi_mapping.launch.py':
-        'urdf/cmexa/cmexa.urdf.xacro does not exist (robot.urdf.xacro)',
 }
 # Launch files present in the repo but not installed by CMakeLists.txt.
 KNOWN_UNINSTALLED_LAUNCH = {
-    'launch/unico_mini.launch.py': 'legacy Unico Mini launch file',
-    'launch/unico_mini_omni.launch.py': 'legacy Unico Mini launch file',
 }
 
 
@@ -301,8 +290,8 @@ def test_stepper_nodes_share_drive_geometry(path):
 # a new robot is covered automatically.
 WHEEL_TOPIC = re.compile(r'^/cmexa_base/(front|rear)_(left|right)/(cmd_vel|feedback|state)$')
 ROBOT_STEPPER_LAUNCH = [p for p in STEPPER_LAUNCH if p.name.startswith('cmexa')]
-# Legacy CMEXA launch file without sm_robot: the state topics are not remapped.
-NO_STATE_REMAP = {'launch/cmexa_omni_navi_mapping.launch.py'}
+# Launch files without sm_robot, whose state topics are not remapped.
+NO_STATE_REMAP = set()
 
 
 @pytest.mark.parametrize('path', ROBOT_STEPPER_LAUNCH, ids=rel)

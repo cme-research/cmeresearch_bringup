@@ -31,23 +31,17 @@ endif()
 
 
 install(FILES
- config/cmexa/joy.yaml
- config/cmexa/cmexa_base_mecanum_controllers.yaml
  config/cmexa/pdp.config.yaml
- config/cmexa/mqtt_bridge_params.yaml
- config/cmexa/mqtt_client_params.yaml
  config/cmexa/xbox.config.yaml
  config/cmexa/joy2twist_ugv.yaml
  config/cmexa/twist_mux_topics.yaml
  config/cmexa/twist_mux_locks.yaml
- config/cmexa/nav_params.yaml
  DESTINATION share/${PROJECT_NAME}/config/cmexa/
 )
 
 install(FILES
  config/cmexamini/joy.yaml
  config/cmexamini/cmexamini_base_diff_controllers.yaml
- config/cmexamini/diffbot_controllers.yaml
  config/cmexamini/mqtt_bridge_params.yaml
  config/cmexamini/nav_params.yaml
  config/cmexamini/slam_params.yaml
@@ -62,12 +56,9 @@ install(FILES
 install(FILES
  config/cmexaiii/joy.yaml
  config/cmexaiii/base_mecanum_controllers.yaml
- config/cmexaiii/pdp.config.yaml
  config/cmexaiii/mqtt_bridge_params.yaml
- config/cmexaiii/mqtt_client_params.yaml
  config/cmexaiii/slam_params.yaml
  config/cmexaiii/slam_params_localization.yaml
- config/cmexaiii/xbox.config.yaml
  config/cmexaiii/joy2twist_ugv.yaml
  config/cmexaiii/twist_mux_topics.yaml
  config/cmexaiii/twist_mux_locks.yaml
@@ -83,13 +74,9 @@ install(FILES
 )
 
 install(FILES
- launch/cmexa_omni.launch.py
- launch/cmexamini_diff.launch.py
  launch/cmexamini_hardware.launch.py
  launch/cmexamini_nav_mapping.launch.py
  launch/cmexamini_nav_localization.launch.py
- launch/cmexa_omni_navi_mapping.launch.py
- launch/cmexaiii_omni_navi_mapping.launch.py
  launch/cmexaiii_hardware.launch.py
  launch/cmexaiii_nav_mapping.launch.py
  launch/cmexaiii_nav_localization.launch.py
@@ -98,8 +85,6 @@ install(FILES
 )
 
 install(FILES
-    driver/teleop_twist_joy.launch.py
-    driver/joy2twist.launch.py
     driver/teleop_xinput.launch.py
     driver/dual_laser_merger.launch.py
     DESTINATION share/${PROJECT_NAME}/launch
@@ -111,11 +96,6 @@ install(PROGRAMS
 )
 
 #ROS2
-install(FILES
-    config/unicomini/ros2/joy.yaml
-    config/unicomini/ros2/pdp.config.yaml
-    config/unicomini/ros2/unico_base_controllers.yaml
-    DESTINATION share/${PROJECT_NAME}/config/unicomini/
-)
+
 
 ament_package()
