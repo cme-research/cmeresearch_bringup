@@ -31,4 +31,8 @@ jobs:
               }
             }
           rosdep-check: true
+          # Our own packages are not in rosdistro; the robot images build them from source.
+          rosdep-skip-keys: >-
+            cmeresearch_description cmeresearch_environments cmeresearch_robot_state
+            cmeresearch_stepper_driver dual_laser_merger joy2twist ldlidar_stl_ros2 mqtt_bridge
           package-name: cmeresearch_bringup
