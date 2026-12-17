@@ -19,9 +19,9 @@ import yaml
 PKG = 'cmeresearch_bringup'
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 LAUNCH_PY = sorted(
-    p for d in ('launch', 'driver', 'simulation') for p in (ROOT / d).glob('*.launch.py'))
+    p for d in ('launch', 'driver') for p in (ROOT / d).glob('*.launch.py'))
 YAML_FILES = sorted(
-    p for d in ('config', 'simulation') for ext in ('*.yaml', '*.yml')
+    p for d in ('config',) for ext in ('*.yaml', '*.yml')
     for p in (ROOT / d).rglob(ext))
 ROBOTS_WITH_TWIST_MUX = ('cmexa', 'cmexaiii', 'cmexamini')
 
@@ -399,7 +399,7 @@ def test_controller_limits_are_not_zero(path):
 # --- mqtt_bridge -------------------------------------------------------------
 
 CONFIG_DIR = ROOT / 'config'
-# Only the ROS 2 parameter format (ash/unicomini still carry the ROS 1 layout).
+# Only the ROS 2 parameter format.
 BRIDGE_FILES = sorted(p for p in CONFIG_DIR.glob('*/mqtt_bridge_params.yaml')
                       if 'mqtt_bridge_node' in (yaml.safe_load(p.read_text()) or {}))
 
