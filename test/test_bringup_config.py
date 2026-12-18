@@ -394,6 +394,37 @@ def test_controller_limits_are_not_zero(path):
                 assert val != 0, f'{ctrl}.{key} = 0 blocks the axis (omit it to disable)'
 
 
+# Odometry topic of each base controller type (Jazzy ros2_controllers).
+ODOM_TOPIC = {
+    'diff_drive_controller/DiffDriveController': 'odom',
+    'mecanum_drive_controller/MecanumDriveController': 'odometry',
+}
+
+
+def _odometry_topics(robot):
+    topics = set()
+    for path in (ROOT / 'config' / robot).glob('*controllers.yaml'):
+        data = yaml.safe_load(path.read_text())
+        cm = data.get('controller_manager', {}).get('ros__parameters', {})
+        for name, section in data.items():
+            # the type is set in the controller's section or in controller_manager's
+            kind = ((section or {}).get('ros__parameters', {}).get('type')
+                    or (cm.get(name) or {}).get('type'))
+            if kind in ODOM_TOPIC:
+                topics.add(f'/{name}/{ODOM_TOPIC[kind]}')
+    return topics
+
+
+@pytest.mark.parametrize('robot', ROBOTS)
+def test_nav2_reads_the_base_controller_odometry(robot):
+    """Nothing publishes /odom: Nav2 must read the base controller's topic."""
+    topics = _odometry_topics(robot) or _odometry_topics(SHARED_LAUNCH.get(robot, robot))
+    assert len(topics) == 1, topics
+    nav = yaml.safe_load((ROOT / 'config' / robot / 'nav_params.yaml').read_text())
+    for node in ('controller_server', 'velocity_smoother'):
+        assert nav[node]['ros__parameters'].get('odom_topic') in topics, node
+
+
 # --- mqtt_bridge -------------------------------------------------------------
 
 CONFIG_DIR = ROOT / 'config'

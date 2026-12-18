@@ -23,6 +23,10 @@ def generate_launch_description():
     Loads a previously saved map from the volume-mounted /maps directory.
     """
     declared_arguments = []
+    declared_arguments.append(
+        DeclareLaunchArgument(
+            'rosbridge_port', default_value='9090',
+            description='WebSocket port of rosbridge (live map in the webapp)'))
 
     declared_arguments.append(
         DeclareLaunchArgument(
@@ -106,7 +110,7 @@ def generate_launch_description():
         name='rosbridge_websocket',
         output='screen',
         parameters=[{
-            'port': 9090,
+            'port': ParameterValue(LaunchConfiguration('rosbridge_port'), value_type=int),
             'topics_glob': '[/map]',
             'services_glob': '[]',
             'params_glob': '[]',
