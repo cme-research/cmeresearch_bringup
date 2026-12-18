@@ -1,36 +1,41 @@
+# Copyright 2026 CME Research
+# SPDX-License-Identifier: GPL-3.0-only
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, RegisterEventHandler, IncludeLaunchDescription
-from launch_ros.actions import Node
+from launch.actions import DeclareLaunchArgument
+from launch.actions import RegisterEventHandler
 from launch.event_handlers import OnProcessExit
-from launch.substitutions import Command, FindExecutable, PathJoinSubstitution, LaunchConfiguration, EnvironmentVariable
-from ament_index_python.packages import get_package_share_directory
+from launch.substitutions import Command
+from launch.substitutions import EnvironmentVariable
+from launch.substitutions import FindExecutable
+from launch.substitutions import LaunchConfiguration
+from launch.substitutions import PathJoinSubstitution
+from launch_ros.actions import Node
 from launch_ros.parameter_descriptions import ParameterValue
 from launch_ros.substitutions import FindPackageShare
-import launch
-import os
 
 
 def generate_launch_description():
     declared_arguments = []
     declared_arguments.append(
         DeclareLaunchArgument(
-            "gui",
-            default_value="false",
-            description="Start RViz2 automatically with this launch file.",
+            'gui',
+            default_value='false',
+            description='Start RViz2 automatically with this launch file.',
         )
     )
     declared_arguments.append(
         DeclareLaunchArgument(
-            "use_mock_hardware",
-            default_value="false",
-            description="Start robot with mock hardware mirroring command to its states.",
+            'use_mock_hardware',
+            default_value='false',
+            description='Start robot with mock hardware mirroring command to its states.',
         )
     )
     declared_arguments.append(
         DeclareLaunchArgument(
-            "robot",
-            default_value=EnvironmentVariable("ROBOT", default_value="cmexaiii"),
-            description="Name of the robot.",
+            'robot',
+            default_value=EnvironmentVariable('ROBOT', default_value='cmexaiii'),
+            description='Name of the robot: selects urdf/<robot>/ in cmeresearch_description '
+                        'and config/<robot>/ here. cmexa and cmexaiii share this launch file.',
         )
     )
     declared_arguments.append(
@@ -40,64 +45,64 @@ def generate_launch_description():
             description='Use simulation time'),
     )
 
-    gui = LaunchConfiguration("gui")
-    use_mock_hardware = LaunchConfiguration("use_mock_hardware")
-    robot = LaunchConfiguration("robot")
+    use_mock_hardware = LaunchConfiguration('use_mock_hardware')
+    robot = LaunchConfiguration('robot')
 
     robot_description_content = Command(
         [
-            PathJoinSubstitution([FindExecutable(name="xacro")]),
-            " ",
+            PathJoinSubstitution([FindExecutable(name='xacro')]),
+            ' ',
             PathJoinSubstitution(
-                [FindPackageShare("cmeresearch_description"), "urdf", robot, ["robot.urdf.xacro"]]
+                [FindPackageShare('cmeresearch_description'), 'urdf', robot, ['robot.urdf.xacro']]
             ),
-            " ",
-            "use_mock_hardware:=",
+            ' ',
+            'use_mock_hardware:=',
             use_mock_hardware,
         ]
     )
 
-    robot_description = {"robot_description": ParameterValue(robot_description_content, value_type=str)}
+    robot_description = {
+        'robot_description': ParameterValue(robot_description_content, value_type=str)}
 
     robot_controllers = PathJoinSubstitution(
         [
-            FindPackageShare("cmeresearch_bringup"),
-            "config",
+            FindPackageShare('cmeresearch_bringup'),
+            'config',
             robot,
-            "base_mecanum_controllers.yaml",
+            'base_mecanum_controllers.yaml',
         ]
     )
 
     control_node = Node(
-        package="controller_manager",
-        executable="ros2_control_node",
+        package='controller_manager',
+        executable='ros2_control_node',
         parameters=[robot_controllers],
-        output="both",
+        output='both',
     )
 
     robot_state_pub_node = Node(
-        package="robot_state_publisher",
-        executable="robot_state_publisher",
-        output="both",
+        package='robot_state_publisher',
+        executable='robot_state_publisher',
+        output='both',
         parameters=[robot_description],
     )
 
     joint_state_broadcaster_spawner = Node(
-        package="controller_manager",
-        executable="spawner",
-        arguments=["joint_state_broadcaster"],
+        package='controller_manager',
+        executable='spawner',
+        arguments=['joint_state_broadcaster'],
     )
 
     robot_controller_spawner = Node(
-        package="controller_manager",
-        executable="spawner",
+        package='controller_manager',
+        executable='spawner',
         arguments=[
-            ["base_mecanum_controller"],
-            "--param-file",
+            ['base_mecanum_controller'],
+            '--param-file',
             robot_controllers,
-            "--controller-ros-args",
-            "-r /base_mecanum_controller/reference:=/base_mecanum_controller/cmd_vel",
-            "--activate"
+            '--controller-ros-args',
+            '-r /base_mecanum_controller/reference:=/base_mecanum_controller/cmd_vel',
+            '--activate'
         ],
     )
 
@@ -122,103 +127,99 @@ def generate_launch_description():
     # Joystick
     declared_arguments.append(
         DeclareLaunchArgument(
-            "joy_config",
-            default_value="joy2twist_ugv",
-            description="Select configuration file for used joystick.",
+            'joy_config',
+            default_value='joy2twist_ugv',
+            description='Select configuration file for used joystick.',
         )
     )
     declared_arguments.append(
         DeclareLaunchArgument(
-            "joy_vel",
-            default_value="/base_mecanum_controller/cmd_vel",
-            description="Topic to publish cmd_vel from joystick.",
+            'joy_vel',
+            default_value='/base_mecanum_controller/cmd_vel',
+            description='Topic to publish cmd_vel from joystick.',
         )
     )
     declared_arguments.append(
         DeclareLaunchArgument(
-            "joy_dev",
-            default_value="0",
-            description="Param to specify joystick device id.",
+            'joy_dev',
+            default_value='0',
+            description='Param to specify joystick device id.',
         )
     )
     declared_arguments.append(
         DeclareLaunchArgument(
-            "publish_stamped_twist",
-            default_value="true",
-            description="Publish stamped twist instead of raw",
+            'publish_stamped_twist',
+            default_value='true',
+            description='Publish stamped twist instead of raw',
         )
     )
-    joy_config = LaunchConfiguration("joy_config")
-    joy_dev = LaunchConfiguration("joy_dev")
+    joy_config = LaunchConfiguration('joy_config')
 
     declared_arguments.append(
         DeclareLaunchArgument(
-            "config_filepath",
-            default_value=[
-                launch.substitutions.TextSubstitution(text=os.path.join(
-                    get_package_share_directory('cmeresearch_bringup'), 'config/cmexaiii/', '')),
-                joy_config, launch.substitutions.TextSubstitution(text='.yaml')],
-            description="Create filepath to config file",
+            'config_filepath',
+            default_value=PathJoinSubstitution(
+                [FindPackageShare('cmeresearch_bringup'), 'config', robot, [joy_config, '.yaml']]),
+            description='Create filepath to config file',
         )
     )
 
-    config_filepath = LaunchConfiguration("config_filepath")
+    config_filepath = LaunchConfiguration('config_filepath')
 
     joy_linux_node = Node(
-        package="joy_linux",
-        executable="joy_linux_node",
-        emulate_tty="true",
-        remappings=[("/diagnostics", "diagnostics")],
+        package='joy_linux',
+        executable='joy_linux_node',
+        emulate_tty='true',
+        remappings=[('/diagnostics', 'diagnostics')],
     )
 
     joy2twist_node = Node(
-        package="joy2twist",
-        executable="joy2twist",
+        package='joy2twist',
+        executable='joy2twist',
         parameters=[config_filepath],
-        emulate_tty="true",
-        remappings=[("/cmd_vel", "/teleop/cmd_vel")],
+        emulate_tty='true',
+        remappings=[('/cmd_vel', '/teleop/cmd_vel')],
     )
 
     # MQTT bridge
     declared_arguments.append(
         DeclareLaunchArgument(
-            "mqtt_bridge_config",
-            default_value=[
-                launch.substitutions.TextSubstitution(text=os.path.join(
-                    get_package_share_directory('cmeresearch_bringup'), 'config/cmexaiii/', '')),
-                'mqtt_bridge_params', launch.substitutions.TextSubstitution(text='.yaml')],
-            description="Create filepath to config file",
+            'mqtt_bridge_config',
+            default_value=PathJoinSubstitution(
+                [FindPackageShare('cmeresearch_bringup'), 'config', robot,
+                 'mqtt_bridge_params.yaml']),
+            description='Create filepath to config file',
         )
     )
 
-    mqtt_bridge_config = LaunchConfiguration("mqtt_bridge_config")
+    mqtt_bridge_config = LaunchConfiguration('mqtt_bridge_config')
 
     mqtt_bridge_node = Node(
-        package="mqtt_bridge",
-        executable="mqtt_bridge_node",
-        name="mqtt_bridge_node",
+        package='mqtt_bridge',
+        executable='mqtt_bridge_node',
+        name='mqtt_bridge_node',
         parameters=[mqtt_bridge_config],
-        output="both",
+        output='both',
     )
 
     # Twist mux
-    default_config_locks = os.path.join(get_package_share_directory('cmeresearch_bringup'),
-                                        'config/cmexaiii', 'twist_mux_locks.yaml')
-    default_config_topics = os.path.join(get_package_share_directory('cmeresearch_bringup'),
-                                         'config/cmexaiii', 'twist_mux_topics.yaml')
+    default_config_locks = PathJoinSubstitution(
+        [FindPackageShare('cmeresearch_bringup'), 'config', robot, 'twist_mux_locks.yaml'])
+    default_config_topics = PathJoinSubstitution(
+        [FindPackageShare('cmeresearch_bringup'), 'config', robot, 'twist_mux_topics.yaml'])
 
     declared_arguments.append(
         DeclareLaunchArgument(
-            "config_locks",
+            'config_locks',
             default_value=default_config_locks,
-            description="Twist mux locks config",
+            description='Twist mux locks config',
         )
     )
     declared_arguments.append(
         DeclareLaunchArgument(
-            "config_topics",
+            'config_topics',
             default_value=default_config_topics,
-            description="Twist mux topics config",
+            description='Twist mux topics config',
         )
     )
     declared_arguments.append(

@@ -1,4 +1,7 @@
-"""Static consistency checks for cmeresearch_bringup launch files and configs.
+# Copyright 2026 CME Research
+# SPDX-License-Identifier: GPL-3.0-only
+"""
+Static consistency checks for cmeresearch_bringup launch files and configs.
 
 Pure file analysis (yaml + ast), so it needs no other cme packages at test time.
 
@@ -8,10 +11,10 @@ fixing a known one makes the xfail "unexpectedly pass" so the list gets cleaned 
 """
 
 import ast
+from collections import defaultdict
 import math
 import pathlib
 import re
-from collections import defaultdict
 
 import pytest
 import yaml
@@ -19,32 +22,26 @@ import yaml
 PKG = 'cmeresearch_bringup'
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 LAUNCH_PY = sorted(
-    p for d in ('launch', 'driver', 'simulation') for p in (ROOT / d).glob('*.launch.py'))
+    p for d in ('launch', 'driver') for p in (ROOT / d).glob('*.launch.py'))
 YAML_FILES = sorted(
-    p for d in ('config', 'simulation') for ext in ('*.yaml', '*.yml')
+    p for d in ('config',) for ext in ('*.yaml', '*.yml')
     for p in (ROOT / d).rglob(ext))
 ROBOTS_WITH_TWIST_MUX = ('cmexa', 'cmexaiii', 'cmexamini')
+# Robots deployed with <robot>_hardware / <robot>_nav_* launch files.
+ROBOTS = ('cmexa', 'cmexaiii', 'cmexamini')
+# Robots that run another robot's launch files with robot:=<name>; they differ
+# only in the description (urdf/<robot>/) and in config/<robot>/.
+SHARED_LAUNCH = {'cmexa': 'cmexaiii'}
 
 # Launch file -> config path (relative to the package share dir) that it loads
 # but that is missing from the source tree or the CMake install rules.
 KNOWN_BROKEN_REFERENCES = {
-    ('driver/joy2twist.launch.py', 'config/cmexa/joy2twist.yaml'):
-        'file does not exist (only joy2twist_ugv.yaml)',
-    ('launch/cmexa_omni.launch.py', 'config/cmexa/base_mecanum_controllers.yaml'):
-        'file is named cmexa_base_mecanum_controllers.yaml',
-    ('launch/cmexa_omni_navi_mapping.launch.py', 'config/cmexa/base_mecanum_controllers.yaml'):
-        'file is named cmexa_base_mecanum_controllers.yaml',
 }
 # Launch file -> cmeresearch_description xacro it loads that does not exist.
 KNOWN_BROKEN_DESCRIPTION = {
-    'launch/cmexa_omni.launch.py': 'urdf/cmexa/cmexa.urdf.xacro does not exist (robot.urdf.xacro)',
-    'launch/cmexa_omni_navi_mapping.launch.py':
-        'urdf/cmexa/cmexa.urdf.xacro does not exist (robot.urdf.xacro)',
 }
 # Launch files present in the repo but not installed by CMakeLists.txt.
 KNOWN_UNINSTALLED_LAUNCH = {
-    'launch/unico_mini.launch.py': 'legacy Unico Mini launch file',
-    'launch/unico_mini_omni.launch.py': 'legacy Unico Mini launch file',
 }
 
 
@@ -301,8 +298,8 @@ def test_stepper_nodes_share_drive_geometry(path):
 # a new robot is covered automatically.
 WHEEL_TOPIC = re.compile(r'^/cmexa_base/(front|rear)_(left|right)/(cmd_vel|feedback|state)$')
 ROBOT_STEPPER_LAUNCH = [p for p in STEPPER_LAUNCH if p.name.startswith('cmexa')]
-# Legacy CMEXA launch file without sm_robot: the state topics are not remapped.
-NO_STATE_REMAP = {'launch/cmexa_omni_navi_mapping.launch.py'}
+# Launch files without sm_robot, whose state topics are not remapped.
+NO_STATE_REMAP = set()
 
 
 @pytest.mark.parametrize('path', ROBOT_STEPPER_LAUNCH, ids=rel)
@@ -381,7 +378,8 @@ LIMIT_KEY = re.compile(r'(max|min)_(velocity|acceleration|deceleration|jerk)(_re
 
 @pytest.mark.parametrize('path', sorted((ROOT / 'config').rglob('*controllers.yaml')), ids=rel)
 def test_controller_limits_are_not_zero(path):
-    """control_toolbox::RateLimiter applies every limit that is not NaN.
+    """
+    control_toolbox::RateLimiter applies every limit that is not NaN.
 
     The has_*_limits flags are ignored by current ros2_controllers, so a limit of
     0.0 (e.g. max_jerk: 0.0 meant as "unused") is active and pins the commanded
@@ -396,10 +394,41 @@ def test_controller_limits_are_not_zero(path):
                 assert val != 0, f'{ctrl}.{key} = 0 blocks the axis (omit it to disable)'
 
 
+# Odometry topic of each base controller type (Jazzy ros2_controllers).
+ODOM_TOPIC = {
+    'diff_drive_controller/DiffDriveController': 'odom',
+    'mecanum_drive_controller/MecanumDriveController': 'odometry',
+}
+
+
+def _odometry_topics(robot):
+    topics = set()
+    for path in (ROOT / 'config' / robot).glob('*controllers.yaml'):
+        data = yaml.safe_load(path.read_text())
+        cm = data.get('controller_manager', {}).get('ros__parameters', {})
+        for name, section in data.items():
+            # the type is set in the controller's section or in controller_manager's
+            kind = ((section or {}).get('ros__parameters', {}).get('type')
+                    or (cm.get(name) or {}).get('type'))
+            if kind in ODOM_TOPIC:
+                topics.add(f'/{name}/{ODOM_TOPIC[kind]}')
+    return topics
+
+
+@pytest.mark.parametrize('robot', ROBOTS)
+def test_nav2_reads_the_base_controller_odometry(robot):
+    """Nothing publishes /odom: Nav2 must read the base controller's topic."""
+    topics = _odometry_topics(robot) or _odometry_topics(SHARED_LAUNCH.get(robot, robot))
+    assert len(topics) == 1, topics
+    nav = yaml.safe_load((ROOT / 'config' / robot / 'nav_params.yaml').read_text())
+    for node in ('controller_server', 'velocity_smoother'):
+        assert nav[node]['ros__parameters'].get('odom_topic') in topics, node
+
+
 # --- mqtt_bridge -------------------------------------------------------------
 
 CONFIG_DIR = ROOT / 'config'
-# Only the ROS 2 parameter format (ash/unicomini still carry the ROS 1 layout).
+# Only the ROS 2 parameter format.
 BRIDGE_FILES = sorted(p for p in CONFIG_DIR.glob('*/mqtt_bridge_params.yaml')
                       if 'mqtt_bridge_node' in (yaml.safe_load(p.read_text()) or {}))
 
@@ -417,7 +446,7 @@ def test_mqtt_bridge_count_matches(path):
     assert sorted(bridges) == sorted(f'bridge{i}' for i in range(1, params['n_bridges'] + 1))
 
 
-@pytest.mark.parametrize('robot', ['cmexaiii', 'cmexamini'])
+@pytest.mark.parametrize('robot', ROBOTS)
 def test_webapp_navigation_goal_is_bridged_to_nav2(robot):
     # Webapp "Navigate to pose" publishes a map-frame PoseStamped on
     # ~/amr_control/move_base_goal; Nav2's bt_navigator listens on /goal_pose.
@@ -426,7 +455,7 @@ def test_webapp_navigation_goal_is_bridged_to_nav2(robot):
             '~/amr_control/move_base_goal', '/goal_pose'] in bridges.values()
 
 
-@pytest.mark.parametrize('robot', ['cmexaiii', 'cmexamini'])
+@pytest.mark.parametrize('robot', ROBOTS)
 def test_motor_feedback_bridge_matches_hardware_component(robot):
     # The webapp's motor panel reads ~/base/<wheel>/feedback, bridged from the
     # topic the stepper driver publishes (= cmexa_base's ~/<wheel>/feedback).
@@ -437,7 +466,8 @@ def test_motor_feedback_bridge_matches_hardware_component(robot):
         assert WHEEL_TOPIC.match(topic), f'{robot}: no stepper driver publishes {topic}'
 
 
-NAV_LAUNCH = sorted(ROOT.glob('launch/*_nav_*.launch.py'))
+NAV_LAUNCH = sorted(p for p in ROOT.glob('launch/*_nav_*.launch.py')
+                    if p.name.split('_nav_')[0] not in SHARED_LAUNCH)
 
 
 @pytest.mark.parametrize('path', NAV_LAUNCH, ids=rel)
@@ -450,7 +480,30 @@ def test_nav_launch_has_one_localizer_and_the_map_manager(path):
     assert f"'mode': '{mode}'" in text
 
 
-@pytest.mark.parametrize('robot', ['cmexaiii', 'cmexamini'])
+@pytest.mark.parametrize('kind', ['hardware', 'nav_mapping', 'nav_localization'])
+@pytest.mark.parametrize('robot', sorted(SHARED_LAUNCH))
+def test_shared_launch_file_runs_the_other_robot_with_its_name(robot, kind):
+    # cmexa_hardware.launch.py must start cmexaiii_hardware.launch.py with
+    # robot:=cmexa, so the description and config/cmexa/ are used.
+    text = (ROOT / 'launch' / f'{robot}_{kind}.launch.py').read_text()
+    assert f"'{SHARED_LAUNCH[robot]}_{kind}.launch.py'" in text
+    assert f"{{'robot': '{robot}'}}" in text
+    shared = (ROOT / 'launch' / f'{SHARED_LAUNCH[robot]}_{kind}.launch.py').read_text()
+    assert re.search(r'DeclareLaunchArgument\(\s*[\'"]robot[\'"]', shared), (
+        'shared file has no robot argument')
+    assert f'config/{SHARED_LAUNCH[robot]}' not in shared, 'shared file hard-codes its config dir'
+
+
+@pytest.mark.parametrize('kind', ['hardware', 'nav_mapping', 'nav_localization'])
+@pytest.mark.parametrize('robot', ROBOTS)
+def test_robot_has_launch_and_configs(robot, kind):
+    assert (ROOT / 'launch' / f'{robot}_{kind}.launch.py').exists()
+    for name in ('nav_params.yaml', 'slam_params.yaml', 'slam_params_localization.yaml',
+                 'mqtt_bridge_params.yaml', 'twist_mux_topics.yaml', 'twist_mux_locks.yaml'):
+        assert (CONFIG_DIR / robot / name).exists(), f'{robot}: config/{robot}/{name} missing'
+
+
+@pytest.mark.parametrize('robot', ROBOTS)
 def test_map_manager_is_bridged(robot):
     _, bridges = _bridges(CONFIG_DIR / robot / 'mqtt_bridge_params.yaml')
     wired = list(bridges.values())

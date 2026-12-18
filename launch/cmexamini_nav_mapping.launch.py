@@ -1,51 +1,65 @@
+# Copyright 2026 CME Research
+# SPDX-License-Identifier: GPL-3.0-only
+import os
+
+from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, TimerAction
+from launch.actions import DeclareLaunchArgument
+from launch.actions import IncludeLaunchDescription
+from launch.actions import TimerAction
 from launch.launch_description_sources import PythonLaunchDescriptionSource
+import launch.substitutions
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
-import launch.substitutions
-from ament_index_python.packages import get_package_share_directory
-import os
+from launch_ros.parameter_descriptions import ParameterValue
 
 
 def generate_launch_description():
-    """cmexa-mini nav2 + slam_toolbox (MAPPING mode).
+    """
+    cmexa-mini nav2 + slam_toolbox (MAPPING mode).
 
     Mirror of cmexaiii_nav_mapping.launch.py pointed at config/cmexamini/. Runs
     in the nav container; the hardware launch supplies /scan + odom TF.
     """
     declared_arguments = []
+    declared_arguments.append(
+        DeclareLaunchArgument(
+            'rosbridge_port', default_value='9090',
+            description='WebSocket port of rosbridge (live map in the webapp)'))
 
     declared_arguments.append(
-        DeclareLaunchArgument('use_sim_time', default_value='False', description='Use simulation time'),
+        DeclareLaunchArgument(
+            'use_sim_time', default_value='False', description='Use simulation time'),
     )
 
     declared_arguments.append(
         DeclareLaunchArgument(
-            "nav_config_filepath",
+            'nav_config_filepath',
             default_value=launch.substitutions.TextSubstitution(text=os.path.join(
-                get_package_share_directory('cmeresearch_bringup'), 'config/cmexamini/nav_params.yaml')),
-            description="Path to nav2 params file",
+                get_package_share_directory('cmeresearch_bringup'),
+                'config/cmexamini/nav_params.yaml')),
+            description='Path to nav2 params file',
         )
     )
 
     declared_arguments.append(
         DeclareLaunchArgument(
-            "slam_config_filepath",
+            'slam_config_filepath',
             default_value=launch.substitutions.TextSubstitution(text=os.path.join(
-                get_package_share_directory('cmeresearch_bringup'), 'config/cmexamini/slam_params.yaml')),
-            description="Path to slam_toolbox config file",
+                get_package_share_directory('cmeresearch_bringup'),
+                'config/cmexamini/slam_params.yaml')),
+            description='Path to slam_toolbox config file',
         )
     )
 
     declared_arguments.append(
         DeclareLaunchArgument(
-            "maps_dir", default_value='/maps', description="Folder with the saved maps"))
+            'maps_dir', default_value='/maps', description='Folder with the saved maps'))
 
-    nav_config_filepath = LaunchConfiguration("nav_config_filepath")
-    maps_dir = LaunchConfiguration("maps_dir")
-    use_sim_time = LaunchConfiguration("use_sim_time")
-    slam_config_filepath = LaunchConfiguration("slam_config_filepath")
+    nav_config_filepath = LaunchConfiguration('nav_config_filepath')
+    maps_dir = LaunchConfiguration('maps_dir')
+    use_sim_time = LaunchConfiguration('use_sim_time')
+    slam_config_filepath = LaunchConfiguration('slam_config_filepath')
 
     nav2_launch_file_dir = os.path.join(get_package_share_directory('nav2_bringup'), 'launch')
 
@@ -83,7 +97,7 @@ def generate_launch_description():
         name='rosbridge_websocket',
         output='screen',
         parameters=[{
-            'port': 9090,
+            'port': ParameterValue(LaunchConfiguration('rosbridge_port'), value_type=int),
             'topics_glob': '[/map]',
             'services_glob': '[]',
             'params_glob': '[]',
