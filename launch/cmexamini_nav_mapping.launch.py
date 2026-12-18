@@ -11,6 +11,7 @@ from launch.launch_description_sources import PythonLaunchDescriptionSource
 import launch.substitutions
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
+from launch_ros.parameter_descriptions import ParameterValue
 
 
 def generate_launch_description():
@@ -21,6 +22,10 @@ def generate_launch_description():
     in the nav container; the hardware launch supplies /scan + odom TF.
     """
     declared_arguments = []
+    declared_arguments.append(
+        DeclareLaunchArgument(
+            'rosbridge_port', default_value='9090',
+            description='WebSocket port of rosbridge (live map in the webapp)'))
 
     declared_arguments.append(
         DeclareLaunchArgument(
@@ -92,7 +97,7 @@ def generate_launch_description():
         name='rosbridge_websocket',
         output='screen',
         parameters=[{
-            'port': 9090,
+            'port': ParameterValue(LaunchConfiguration('rosbridge_port'), value_type=int),
             'topics_glob': '[/map]',
             'services_glob': '[]',
             'params_glob': '[]',
