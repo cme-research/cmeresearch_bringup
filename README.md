@@ -28,6 +28,20 @@ files therefore run the `cmexaiii_*` ones with `robot:=cmexa`, which selects
 `cmexaiii_*` launch files take every config from `config/<robot>/`; `robot`
 defaults to `$ROBOT`, else `cmexaiii`.
 
+## Software e-stop
+
+A software stop that supplements the hardware e-stop; it is not a safety
+function (EN ISO 13849). sm_robot (cmeresearch_robot_state) publishes
+`/hardware/e_stop` and provides `/hardware/e_stop_trigger` and
+`/hardware/e_stop_reset` (std_srvs/Trigger). This package wires it up:
+
+- twist_mux lock `e_stop` on `/hardware/e_stop` with priority 255 blocks every
+  input (`config/<robot>/twist_mux_locks.yaml`).
+- joy2twist shows the state and calls the two services
+  (`config/<robot>/joy2twist_ugv.yaml`).
+- Every stepper driver gets `state_timeout: 1.0`: it brakes in
+  STATE_EMERGENCY_STOP and when `/robot_state` is silent for 1 s.
+
 ## Layout
 
 ```

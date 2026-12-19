@@ -24,3 +24,12 @@ twist_mux:
         topic   : joy_priority
         timeout : 0.0
         priority: 100
+      # Software e-stop (supplement to the hardware e-stop, not a safety
+      # function). sm_robot publishes /hardware/e_stop (std_msgs/Bool) true while
+      # in STATE_EMERGENCY_STOP and republishes it every 200 ms. Priority 255
+      # blocks every input, the joystick included; the stepper drivers brake on
+      # their own as well.
+      e_stop:
+        topic   : /hardware/e_stop
+        timeout : 0.0
+        priority: 255
