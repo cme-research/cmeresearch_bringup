@@ -188,6 +188,38 @@ def test_twist_mux_priorities(robot):
     assert len({t['topic'] for t in topics.values()}) == len(topics), 'duplicate input topic'
 
 
+# --- software e-stop ---------------------------------------------------------------
+# sm_robot publishes /hardware/e_stop (std_msgs/Bool) and provides the Trigger
+# services below. This is a software stop supplementing the hardware e-stop,
+# not a safety function.
+
+E_STOP_TOPIC = '/hardware/e_stop'
+E_STOP_RESET_SRV = '/hardware/e_stop_reset'
+E_STOP_TRIGGER_SRV = '/hardware/e_stop_trigger'
+
+
+@pytest.mark.parametrize('robot', ROBOTS_WITH_TWIST_MUX)
+def test_twist_mux_e_stop_lock_blocks_every_input(robot):
+    locks = yaml.safe_load((ROOT / 'config' / robot / 'twist_mux_locks.yaml').read_text())
+    locks = locks['twist_mux']['ros__parameters']['locks']
+    assert locks.get('e_stop') == {'topic': E_STOP_TOPIC, 'timeout': 0.0, 'priority': 255}, (
+        f'{robot}: e_stop lock missing or wrong: {locks.get("e_stop")}')
+    topics = yaml.safe_load((ROOT / 'config' / robot / 'twist_mux_topics.yaml').read_text())
+    topics = topics['twist_mux']['ros__parameters']['topics']
+    # twist_mux only blocks inputs whose priority is below the lock's.
+    above = {name: t['priority'] for name, t in topics.items() if t['priority'] >= 255}
+    assert not above, f'{robot}: inputs not stopped by the e_stop lock: {above}'
+
+
+@pytest.mark.parametrize('robot', ROBOTS)
+def test_joystick_e_stop_uses_the_state_machine_services(robot):
+    cfg = yaml.safe_load((ROOT / 'config' / robot / 'joy2twist_ugv.yaml').read_text())
+    e_stop = cfg['/**']['ros__parameters']['e_stop']
+    assert e_stop == {'present': True, 'topic': E_STOP_TOPIC,
+                      'reset_srv': E_STOP_RESET_SRV,
+                      'trigger_srv': E_STOP_TRIGGER_SRV}, f'{robot}: {e_stop}'
+
+
 # --- stepper driver nodes ---------------------------------------------------------
 
 def kwarg(call, name):
@@ -322,6 +354,45 @@ def test_stepper_topics_match_hardware_component(path):
         assert len(wheels) == 1, f'{where}: remaps mix several wheels: {remaps}'
         states.append(remaps['drive_input'])
     assert len(states) == len(set(states)), f'drivers share a wheel: {states}'
+
+
+@pytest.mark.parametrize('path', ROBOT_STEPPER_LAUNCH, ids=rel)
+def test_stepper_nodes_follow_the_state_machine_heartbeat(path):
+    """Drivers brake on e-stop and when /robot_state is silent for 1 s."""
+    for line, params, _ in stepper_nodes(path):
+        where = f'{rel(path)}:{line}'
+        assert params.get('robot_state_topic') == '/robot_state', where
+        assert params.get('state_timeout') == 1.0, where
+        assert params.get('feedback_rate') == 50.0, where
+
+
+def controller_wheel_joints(robot):
+    """Wheel joints commanded by the robot's diff/mecanum base controller."""
+    joints = set()
+    for path in (ROOT / 'config' / robot).glob('*controllers.yaml'):
+        for section in yaml.safe_load(path.read_text()).values():
+            params = (section or {}).get('ros__parameters', {})
+            joints.update(params.get('left_wheel_names', []))
+            joints.update(params.get('right_wheel_names', []))
+            joints.update(v for k, v in params.items()
+                          if k.endswith('_wheel_command_joint_name'))
+    return joints
+
+
+@pytest.mark.parametrize('robot', ROBOTS)
+def test_every_controller_wheel_has_a_stepper_driver(robot):
+    # cmexamini: only rear_left and front_right are driven; a controller wheel
+    # without a driver reports 0 and corrupts the closed-loop odometry.
+    joints = controller_wheel_joints(robot)
+    assert joints, f'{robot}: no wheel joints in config/{robot}/*controllers.yaml'
+    launch = ROOT / 'launch' / f'{SHARED_LAUNCH.get(robot, robot)}_hardware.launch.py'
+    driven = set()
+    for _, params, remaps in stepper_nodes(launch):
+        wheel = params['wheel_name']
+        assert f"/{wheel.removesuffix('_wheel')}/feedback" in remaps['drive_output']
+        driven.add(f'{wheel}_joint')
+    missing = sorted(joints - driven)
+    assert not missing, f'{robot}: controller wheels without a stepper driver: {missing}'
 
 
 # --- robot description ------------------------------------------------------------

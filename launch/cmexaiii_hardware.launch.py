@@ -301,6 +301,12 @@ def generate_launch_description():
                      'mirror_direction': False,
                      'max_step_vel': 8000,
                      'wheel_name': 'front_left_wheel',
+                     # Software e-stop (supplement, not a safety function): brake on
+                     # STATE_EMERGENCY_STOP or when sm_robot's /robot_state heartbeat
+                     # (every 200 ms) is silent for state_timeout seconds.
+                     'robot_state_topic': '/robot_state',
+                     'state_timeout': 1.0,
+                     'feedback_rate': 50.0,  # Hz
                      'hw_simulation': False,
                      'standstill_current': 0,
                      'motor_run_current': 800,
@@ -338,6 +344,12 @@ def generate_launch_description():
                      'mirror_direction': True,
                      'max_step_vel': 8000,
                      'wheel_name': 'front_right_wheel',
+                     # Software e-stop (supplement, not a safety function): brake on
+                     # STATE_EMERGENCY_STOP or when sm_robot's /robot_state heartbeat
+                     # (every 200 ms) is silent for state_timeout seconds.
+                     'robot_state_topic': '/robot_state',
+                     'state_timeout': 1.0,
+                     'feedback_rate': 50.0,  # Hz
                      'hw_simulation': False,
                      'standstill_current': 0,
                      'motor_run_current': 800,
@@ -375,6 +387,12 @@ def generate_launch_description():
                      'mirror_direction': False,
                      'max_step_vel': 8000,
                      'wheel_name': 'rear_left_wheel',
+                     # Software e-stop (supplement, not a safety function): brake on
+                     # STATE_EMERGENCY_STOP or when sm_robot's /robot_state heartbeat
+                     # (every 200 ms) is silent for state_timeout seconds.
+                     'robot_state_topic': '/robot_state',
+                     'state_timeout': 1.0,
+                     'feedback_rate': 50.0,  # Hz
                      'hw_simulation': False,
                      'standstill_current': 0,
                      'motor_run_current': 800,
@@ -412,6 +430,12 @@ def generate_launch_description():
                      'mirror_direction': True,
                      'max_step_vel': 8000,
                      'wheel_name': 'rear_right_wheel',
+                     # Software e-stop (supplement, not a safety function): brake on
+                     # STATE_EMERGENCY_STOP or when sm_robot's /robot_state heartbeat
+                     # (every 200 ms) is silent for state_timeout seconds.
+                     'robot_state_topic': '/robot_state',
+                     'state_timeout': 1.0,
+                     'feedback_rate': 50.0,  # Hz
                      'hw_simulation': False,
                      'standstill_current': 0,
                      'motor_run_current': 800,
