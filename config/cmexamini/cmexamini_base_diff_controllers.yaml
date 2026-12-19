@@ -9,10 +9,11 @@ cmexa_base_diff_controller:
   ros__parameters:
     type: diff_drive_controller/DiffDriveController
 
-    #left_wheel_names: ["left_wheel_joint"]
-    #right_wheel_names: ["right_wheel_joint"]
-    left_wheel_names: ["front_left_wheel_joint", "rear_left_wheel_joint"]
-    right_wheel_names: ["front_right_wheel_joint", "rear_right_wheel_joint"]
+    # Only rear_left and front_right are driven (one stepper each, see
+    # launch/cmexamini_hardware.launch.py). The two unpowered wheels report 0
+    # and would halve the closed-loop odometry if averaged in.
+    left_wheel_names: ["rear_left_wheel_joint"]
+    right_wheel_names: ["front_right_wheel_joint"]
 
     # Track and radius as in cmeresearch_description urdf/cmexamini
     # (track, wheel_radius); test_bringup_config checks they agree.
@@ -30,8 +31,7 @@ cmexa_base_diff_controller:
     pose_covariance_diagonal : [0.001, 0.001, 0.001, 0.001, 0.001, 0.01]
     twist_covariance_diagonal: [0.001, 0.001, 0.001, 0.001, 0.001, 0.01]
 
-    #open_loop: false # calculate odometry from feedback if false
-    open_loop: true
+    open_loop: false  # odometry from the stepper drivers' feedback
 
     position_feedback: true
     enable_odom_tf: true
