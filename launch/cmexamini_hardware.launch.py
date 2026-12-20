@@ -268,7 +268,11 @@ def generate_launch_description():
                      'deceleration': 10000,
                      'steps_per_revolution': 200,
                      'mirror_direction': True,
-                     'max_step_vel': 3000,
+                     # Hard wheel-speed cap, set in the bricklet itself:
+                     # 2180 microsteps/s / (200 * 8) * 2*pi*0.035 m = 0.30 m/s.
+                     # Basis of the cmexamini risk assessment (2 kg at 0.3 m/s
+                     # = 0.09 J); test_bringup_config checks it.
+                     'max_step_vel': 2180,
                      'wheel_name': 'front_right_wheel',
                      # Software e-stop (supplement, not a safety function): brake on
                      # STATE_EMERGENCY_STOP or when sm_robot's /robot_state heartbeat
@@ -309,7 +313,11 @@ def generate_launch_description():
                      'deceleration': 10000,
                      'steps_per_revolution': 200,
                      'mirror_direction': False,
-                     'max_step_vel': 3000,
+                     # Hard wheel-speed cap, set in the bricklet itself:
+                     # 2180 microsteps/s / (200 * 8) * 2*pi*0.035 m = 0.30 m/s.
+                     # Basis of the cmexamini risk assessment (2 kg at 0.3 m/s
+                     # = 0.09 J); test_bringup_config checks it.
+                     'max_step_vel': 2180,
                      'wheel_name': 'rear_left_wheel',
                      # Software e-stop (supplement, not a safety function): brake on
                      # STATE_EMERGENCY_STOP or when sm_robot's /robot_state heartbeat

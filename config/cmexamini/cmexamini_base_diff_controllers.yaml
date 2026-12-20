@@ -46,11 +46,13 @@ cmexa_base_diff_controller:
 
     # Velocity and acceleration limits
     # Whenever a min_* is unspecified, default to -max_*
-    linear.x.max_velocity: 1.0
-    linear.x.min_velocity: -1.0
+    # Product limit: 0.3 m/s (risk assessment). The stepper drivers cap each
+    # wheel at 0.3 m/s as well; 4 rad/s turns a wheel at 4 * 0.075 m = 0.3 m/s.
+    linear.x.max_velocity: 0.3
+    linear.x.min_velocity: -0.3
     linear.x.max_acceleration: 1.0
 
-    angular.z.max_velocity: 9.0 # 1.0
-    angular.z.min_velocity: -9.0 # -1.0
+    angular.z.max_velocity: 4.0
+    angular.z.min_velocity: -4.0
     angular.z.max_acceleration: 8.0
     angular.z.min_acceleration: -8.0
