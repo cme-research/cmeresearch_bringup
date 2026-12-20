@@ -3,14 +3,15 @@
     cmd_vel_topic: cmd_vel
     cmd_vel_stamped: true
 
+    # m/s and rad/s; at most the product limit of 0.3 m/s / 4 rad/s.
     linear_velocity_factor:
-      fast: 1.0
-      regular: 0.5
-      slow: 0.2
+      fast: 0.3
+      regular: 0.2
+      slow: 0.1
 
     angular_velocity_factor:
-      fast: 6.0
-      regular: 3.0
+      fast: 3.0
+      regular: 2.0
       slow: 1.0
 
     e_stop:

@@ -582,3 +582,38 @@ def test_map_manager_is_bridged(robot):
             '~/map/command', '/map_manager/command'] in wired
     assert ['mqtt_bridge.bridge:RosToMqttBridge', 'std_msgs.msg:String',
             '/map_manager/status', '~/map/status'] in wired
+
+
+# cmexamini product limit (risk assessment: 2 kg at 0.3 m/s = 0.09 J). Every
+# layer that can command the wheels must stay within it.
+CMEXAMINI_MAX_SPEED = 0.3  # m/s
+
+
+def test_cmexamini_speed_limit():
+    cfg = ROOT / 'config' / 'cmexamini'
+    ctrl = yaml.safe_load((cfg / 'cmexamini_base_diff_controllers.yaml').read_text())
+    diff = ctrl['cmexa_base_diff_controller']['ros__parameters']
+    radius, track = diff['wheel_radius'], diff['wheel_separation']
+    limit = CMEXAMINI_MAX_SPEED + 1e-6
+
+    # 1. Stepper drivers: hard cap per wheel, enforced by the bricklet.
+    nodes = stepper_nodes(ROOT / 'launch' / 'cmexamini_hardware.launch.py')
+    assert nodes
+    for line, p, _ in nodes:
+        rev_per_s = p['max_step_vel'] / (p['steps_per_revolution'] * p['step_resolution']
+                                         * p.get('gear_ratio', 1.0))
+        speed = rev_per_s * 2 * math.pi * radius
+        assert speed <= limit, f'line {line}: wheel cap {speed:.3f} m/s'
+
+    # 2. Base controller: linear and turning wheel speed.
+    assert max(abs(diff['linear.x.max_velocity']), abs(diff['linear.x.min_velocity'])) <= limit
+    w = max(abs(diff['angular.z.max_velocity']), abs(diff['angular.z.min_velocity']))
+    assert w * track / 2 <= limit
+
+    # 3. Joystick and Nav2.
+    joy = yaml.safe_load((cfg / 'joy2twist_ugv.yaml').read_text())['/**']['ros__parameters']
+    assert max(joy['linear_velocity_factor'].values()) <= limit
+    nav = yaml.safe_load((cfg / 'nav_params.yaml').read_text())
+    smoother = nav['velocity_smoother']['ros__parameters']
+    xy = smoother['max_velocity'][:2] + smoother['min_velocity'][:2]
+    assert max(abs(v) for v in xy) <= limit
