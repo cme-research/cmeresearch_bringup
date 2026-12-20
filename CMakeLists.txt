@@ -21,6 +21,8 @@ if(BUILD_TESTING)
   find_package(ament_cmake_pytest REQUIRED)
   ament_add_pytest_test(test_bringup_config test/test_bringup_config.py TIMEOUT 120)
   ament_add_pytest_test(test_map_manager test/test_map_manager.py TIMEOUT 60)
+  # No NOPASSWD sudo rule may point at a user-writable path (CRA S7).
+  ament_add_pytest_test(test_sudoers test/test_sudoers.py TIMEOUT 60)
 endif()
 
 ## Mark other files for installation (e.g. launch and bag files, etc.)

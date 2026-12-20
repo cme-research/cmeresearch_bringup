@@ -51,9 +51,32 @@ driver/            standalone tools: teleop (joy + teleop_twist_joy), teleop_xin
 config/<robot>/    parameters per robot: controllers, twist_mux, joystick,
                    Nav2 (nav_params.yaml), slam_toolbox, mqtt_bridge topics
 scripts/           map_manager.py
-test/              static checks of launch files and configs, map_manager tests
+test/              static checks of launch files and configs, map_manager tests,
+                   sudo rule check
 install/           host setup helpers (udev rules, Docker install, restart service)
 ```
+
+## Removed sudoers rule (cmesudo)
+
+`install/sources/cmesudo` was removed. It let the user `robot` run a script in
+its own home directory as root without a password, and since `robot` can edit
+that script, this was passwordless root. Nothing in the Docker-based deployment
+(cmexa_install) installs or uses it; the commands it listed (`cme-start`,
+`cme-stop`, `/sbin/restart`, `install/bin/cme_shutdown`) no longer exist.
+
+A robot set up by hand with the old file in `/etc/sudoers.d` should remove it:
+
+```bash
+sudo rm -f /etc/sudoers.d/cmesudo && sudo visudo -c
+# if it was copied under another name, find it first:
+sudo grep -rl 'cme_shutdown' /etc/sudoers.d /etc/sudoers
+```
+
+`test/test_sudoers.py` fails CI if any file in this repo grants `NOPASSWD` to a
+relative path, a wildcard, `ALL` or a user-writable location (`/home`, `/tmp`,
+...). A host script that must run as root belongs in a root-owned path such as
+`/usr/local/sbin/<name>` (owner root, mode 755), named in the rule by its
+absolute path with fixed arguments.
 
 ## Build and test
 
